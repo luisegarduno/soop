@@ -204,6 +204,8 @@ cython_debug/
 # .vscode/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
+.claude/settings.local.json
+
 
 # Ruff stuff:
 .ruff_cache/
@@ -218,3 +220,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Claude Skills/Agents ;)
+.claude/
+thoughts/
