@@ -11,7 +11,7 @@ expect: >-
   about it or flags it. Offers an appointment if pain is not improving.
 identity: registered
 voice: Sarah
-max_minutes: 4
+max_minutes: 5
 persona: |
   PERSONA: You are {name}, recovering from arthroscopic surgery on your right knee, done at
   this clinic about three weeks ago. You are polite, a little tired, and not used to calling

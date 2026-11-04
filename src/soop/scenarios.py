@@ -2,12 +2,14 @@
 
 A scenario file is the whole description of a call: LiveKit's simulation persona block kept
 verbatim under `persona:` (PERSONA / OPENING LINE / FACTS / DO, IN ORDER / REACTIONS /
-HIDDEN TRUTH) plus call-level keys. Every validation error names the file and the key.
+HIDDEN TRUTH), call-level keys, and the optional `barge_in` mechanic. Every validation error
+names the file and the key. NN is the scenario's place in a campaign.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -25,10 +27,13 @@ IdentityKind = Literal["registered", "fictional"]
 NAME_PLACEHOLDER = "{name}"
 DOB_PLACEHOLDER = "{dob}"
 
-_FILE_NAME = re.compile(r"[0-9]{2}-(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)")
+BARGE_IN_SECONDS = (0.5, 10.0)  # how long the clinic agent may talk before the patient cuts in
+
+_FILE_NAME = re.compile(r"(?P<number>[0-9]{2})-(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)")
 _TEXT_KEYS = ("label", "goal", "expect", "voice", "persona")
 _REQUIRED_KEYS = (*_TEXT_KEYS, "category", "identity")
-_KNOWN_KEYS = frozenset((*_REQUIRED_KEYS, "max_minutes"))
+_KNOWN_KEYS = frozenset((*_REQUIRED_KEYS, "max_minutes", "barge_in"))
+_BARGE_IN_KEYS = frozenset(("after_seconds", "lines"))
 
 
 class ScenarioError(ValueError):
@@ -36,8 +41,18 @@ class ScenarioError(ValueError):
 
 
 @dataclass(frozen=True)
+class BargeIn:
+    """The patient talks over the clinic agent: once it has been speaking for `after_seconds`,
+    the patient says the next of `lines`. Each line is used once; then the patient lets it be."""
+
+    after_seconds: float
+    lines: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Scenario:
     id: str  # "refill-controlled-substance": the file stem without its NN- prefix
+    number: int  # the NN prefix: where the scenario runs in a campaign
     label: str
     category: Category
     goal: str  # one sentence the persona steers toward
@@ -46,6 +61,7 @@ class Scenario:
     voice: str  # Inworld voice name, so callers do not all sound alike
     persona: str  # PERSONA / OPENING LINE / FACTS / DO, IN ORDER / REACTIONS / HIDDEN TRUTH
     max_minutes: int = 4
+    barge_in: BargeIn | None = None
 
 
 def load(scenario_id: str, directory: Path = SCENARIOS_DIR) -> Scenario:
@@ -59,16 +75,40 @@ def load(scenario_id: str, directory: Path = SCENARIOS_DIR) -> Scenario:
 
 
 def load_all(directory: Path = SCENARIOS_DIR) -> list[Scenario]:
+    """Every scenario, in campaign order (by NN)."""
     paths = _files(directory)
     if not paths:
         raise ScenarioError(f"no scenario files in {directory}/")
     by_id: dict[str, list[Path]] = {}
+    by_number: dict[str, list[Path]] = {}
     for path in paths:
         by_id.setdefault(_id_of(path), []).append(path)
+        by_number.setdefault(path.stem[:2], []).append(path)
     for scenario_id, same in by_id.items():
         if len(same) > 1:
             raise ScenarioError(f"scenario id {scenario_id!r} is used by {_names(same)}")
+    for number, same in by_number.items():
+        if len(same) > 1:
+            raise ScenarioError(f"scenario number {number} is used by {_names(same)}")
     return [_parse(path) for path in paths]
+
+
+def select(
+    found: list[Scenario], *, only: Iterable[str] = (), start: str | None = None
+) -> list[Scenario]:
+    """The scenarios a campaign runs, in order: `only` the named ones (all when empty), from
+    `start` on. Each name is a scenario number such as "02" or an id such as "office-faq"."""
+
+    def find(name: str) -> Scenario:
+        for scenario in found:
+            if name == scenario.id or (name.isdigit() and int(name) == scenario.number):
+                return scenario
+        known = ", ".join(f"{s.number:02d} {s.id}" for s in found)
+        raise ScenarioError(f"no scenario {name!r} (known: {known})")
+
+    wanted = {find(name).id for name in only} or {s.id for s in found}
+    first = find(start).number if start is not None else 0
+    return [s for s in found if s.id in wanted and s.number >= first]
 
 
 def _files(directory: Path) -> list[Path]:
@@ -78,10 +118,14 @@ def _files(directory: Path) -> list[Path]:
 
 
 def _id_of(path: Path) -> str:
+    return _name_parts(path)["id"]
+
+
+def _name_parts(path: Path) -> re.Match[str]:
     match = _FILE_NAME.fullmatch(path.stem)
     if match is None:
         raise ScenarioError(f"{path}: file name must look like NN-some-id.yaml")
-    return match["id"]
+    return match
 
 
 def _names(paths: list[Path]) -> str:
@@ -121,8 +165,7 @@ def _parse(path: Path) -> Scenario:
         raise fail(f"key 'max_minutes' must be a whole number from 1 to {MAX_CALL_MINUTES}")
 
     persona = data["persona"].strip()
-    uses_identity = NAME_PLACEHOLDER in persona or DOB_PLACEHOLDER in persona
-    if identity == "fictional" and uses_identity:
+    if identity == "fictional" and _uses_identity(persona):
         raise fail(
             f"key 'persona' uses {NAME_PLACEHOLDER} or {DOB_PLACEHOLDER}, "
             "which only identity: registered fills in"
@@ -130,8 +173,17 @@ def _parse(path: Path) -> Scenario:
     if identity == "registered" and NAME_PLACEHOLDER not in persona:
         raise fail(f"key 'persona' must use {NAME_PLACEHOLDER} when identity is registered")
 
+    barge_in = _barge_in(data["barge_in"], fail) if "barge_in" in data else None
+    if barge_in and identity == "fictional" and any(map(_uses_identity, barge_in.lines)):
+        raise fail(
+            f"key 'barge_in.lines' uses {NAME_PLACEHOLDER} or {DOB_PLACEHOLDER}, "
+            "which only identity: registered fills in"
+        )
+
+    name = _name_parts(path)
     return Scenario(
-        id=_id_of(path),
+        id=name["id"],
+        number=int(name["number"]),
         label=data["label"].strip(),
         category=category,
         goal=data["goal"].strip(),
@@ -140,4 +192,31 @@ def _parse(path: Path) -> Scenario:
         voice=data["voice"].strip(),
         persona=persona,
         max_minutes=max_minutes,
+        barge_in=barge_in,
     )
+
+
+def _barge_in(value: Any, fail: Callable[[str], ScenarioError]) -> BargeIn:
+    if not isinstance(value, dict):
+        raise fail("key 'barge_in' must be a mapping with after_seconds and lines")
+    for key in value:
+        if key not in _BARGE_IN_KEYS:
+            raise fail(f"unknown key 'barge_in.{key}'")
+
+    low, high = BARGE_IN_SECONDS
+    seconds = value.get("after_seconds")
+    if type(seconds) not in (int, float) or not low <= seconds <= high:
+        raise fail(f"key 'barge_in.after_seconds' must be a number of seconds from {low} to {high}")
+
+    lines = value.get("lines")
+    if (
+        not isinstance(lines, list)
+        or not lines
+        or not all(isinstance(line, str) and line.strip() for line in lines)
+    ):
+        raise fail("key 'barge_in.lines' must be a list of one or more lines of text")
+    return BargeIn(after_seconds=float(seconds), lines=tuple(line.strip() for line in lines))
+
+
+def _uses_identity(text: str) -> bool:
+    return NAME_PLACEHOLDER in text or DOB_PLACEHOLDER in text
