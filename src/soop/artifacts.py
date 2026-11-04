@@ -196,12 +196,18 @@ def render_transcript(report: dict[str, Any], tz: tzinfo | None = None) -> str:
         lines.append(f"# dial: {call['dial_error']}")
     lines.append("")
 
-    origin = report.get("audio_recording_started_at")
-    if origin is None and started is not None:
-        origin = started.timestamp()
     items = report.get("chat_history", {}).get("items", [])
-    lines.extend(line.render() for line in _conversation(items, origin))
+    lines.extend(line.render() for line in _conversation(items, recording_start(report)))
     return "\n".join(lines) + "\n"
+
+
+def recording_start(report: dict[str, Any]) -> float | None:
+    """When call.ogg starts, as a Unix time: the zero of every [m:ss] offset. Without a
+    recording, the call's start time stands in."""
+    origin = report.get("audio_recording_started_at")
+    if origin is None and report["call"]["started_at"]:
+        origin = datetime.fromisoformat(report["call"]["started_at"]).timestamp()
+    return origin
 
 
 def _conversation(items: list[dict[str, Any]], origin: float | None) -> list[_Line]:

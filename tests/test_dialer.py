@@ -71,6 +71,17 @@ def test_call_ids_grow_past_99(tmp_path):
     assert dialer.next_call_id(tmp_path) == "100"
 
 
+def test_call_dirs_lists_every_call_in_call_order(tmp_path):
+    make_dirs(tmp_path, "10-barge-in", "early/02-office-faq", "09-office-faq", "notes", "100-x")
+    assert [d.name for d in dialer.call_dirs(tmp_path)] == [
+        "02-office-faq",
+        "09-office-faq",
+        "10-barge-in",
+        "100-x",
+    ]
+    assert dialer.call_dirs(tmp_path / "missing") == []
+
+
 def test_call_id_taken_finds_the_directory_using_it(tmp_path):
     make_dirs(tmp_path, "03-office-faq", "early/04-barge-in")
     assert dialer.call_id_taken(tmp_path, "03") == tmp_path / "03-office-faq"
