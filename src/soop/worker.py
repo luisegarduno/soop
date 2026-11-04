@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 
-from livekit import api, rtc
+from livekit import rtc
 from livekit.agents import AgentServer, AgentSession, JobContext, RecordingOptions
 from livekit.agents.voice import room_io
 
@@ -68,8 +68,12 @@ async def entrypoint(ctx: JobContext) -> None:
     logger.info("dialing %s for call %s (%s)", request.sip_call_to, call.call_id, scenario.id)
     try:
         await ctx.api.sip.create_sip_participant(request, timeout=dialer.DIAL_TIMEOUT_S)
-    except (api.ServerError, TimeoutError) as e:  # SipCallError: busy, no answer, ...
-        _give_up(ctx, f"call not answered: {e}")
+    except Exception as e:  # SipCallError (busy, no answer, ...), a timeout, a failed request
+        # Not only api.ServerError: LiveKit's client re-raises some network failures as aiohttp's
+        # own errors (ServerDisconnectedError), which are not OSErrors. Uncaught, they would end
+        # the job with no dial_error and the call would count as placed. Cancellation, a
+        # BaseException, still propagates.
+        _give_up(ctx, f"call not placed: {e}")
         return
     logger.info("call %s answered", call.call_id)
     # The clinic agent speaks first; from here on it is the STT → LLM → TTS loop, and
