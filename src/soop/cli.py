@@ -5,6 +5,9 @@ soop call <scenario> [--call-id NN] [--mp3]  one call end to end: worker, dial, 
 soop campaign [--only 02,11] [--from 05]     every scenario in order, one call at a time
 soop worker                                  the worker in the foreground, for ...
 soop dial <scenario> [--call-id NN] [--mp3]  ... one call through it from a second terminal
+soop review <call ...> | --all               candidate findings.md next to each recording,
+                                             then recordings/findings_overall.md across calls
+soop review --overall                        only the findings_overall.md, from what is on disk
 """
 
 from __future__ import annotations
@@ -26,6 +29,16 @@ from livekit import api
 
 from . import artifacts, config, dialer, scenarios
 from .dialer import CallResult, CallSpec, DialerError
+from .review import (
+    BUG_REPORT,
+    FINDINGS,
+    OVERALL,
+    Findings,
+    ReviewResult,
+    plural,
+    review_calls,
+    write_overall,
+)
 from .scenarios import Scenario, ScenarioError
 
 WORKER_FILE = Path(__file__).with_name("worker.py")
@@ -71,6 +84,21 @@ def main(argv: list[str] | None = None) -> int:
         help="start at this scenario (a number or an id), e.g. to resume a stopped campaign",
     )
     commands.add_parser("worker", help="run the worker in the foreground, for `soop dial`")
+    sub = commands.add_parser(
+        "review", help="draft candidate findings for calls into findings.md (not verified)"
+    )
+    sub.add_argument(
+        "calls",
+        nargs="*",
+        metavar="call",
+        help="a call's directory, e.g. recordings/08-schedule-sunday-10am, or its number, 08",
+    )
+    sub.add_argument("--all", dest="all_calls", action="store_true", help="every recorded call")
+    sub.add_argument(
+        "--overall",
+        action="store_true",
+        help=f"review no call; only regroup the {FINDINGS} files on disk into {OVERALL}",
+    )
 
     args = parser.parse_args(argv)
     if args.command == "check":
@@ -83,6 +111,10 @@ def main(argv: list[str] | None = None) -> int:
         return campaign(only=args.only, start=args.start)
     if args.command == "worker":
         return worker()
+    if args.command == "review":
+        if bool(args.calls) + args.all_calls + args.overall != 1:
+            parser.error("review: name the calls to review, or pass --all or --overall")
+        return review(args.calls, all_calls=args.all_calls, overall_only=args.overall)
     parser.error(f"unknown command {args.command!r}")
     return 2  # parser.error exits; this keeps the return type honest
 
@@ -368,6 +400,100 @@ def _campaign_table(results: list[CallResult]) -> str:
     return "\n".join(
         "  ".join([*(c.ljust(w) for c, w in zip(row[:-1], widths, strict=True)), row[-1]])
         for row in rows
+    )
+
+
+# --- soop review ---
+
+
+def review(names: list[str], *, all_calls: bool, overall_only: bool = False) -> int:
+    """Draft findings.md for each call: candidates for a person to check against the audio.
+    Then group the candidates of every call into recordings/findings_overall.md, one row per
+    issue; with `overall_only`, do just that, from the findings.md files already written.
+
+    Needs only ANTHROPIC_API_KEY, not the LiveKit credentials, so it does not load the full
+    Settings; LLM_MODEL picks the model, as it does for the patient.
+    """
+    config.load_env()
+    if missing := config.missing_env(("ANTHROPIC_API_KEY",)):
+        print(f"error: missing {', '.join(missing)} (see .env.example)", file=sys.stderr)
+        return 1
+    recordings = config.Settings.recordings_dir
+    every_call = dialer.call_dirs(recordings)
+    try:
+        targets = [_call_dir(recordings, name) for name in names]
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    if all_calls:
+        targets = every_call
+    if not every_call:
+        print(f"error: no calls under {recordings}/", file=sys.stderr)
+        return 2
+
+    model = os.environ.get("LLM_MODEL", "").strip() or config.Settings.llm_model
+    try:
+        reviewed_all = overall_only or _review_each(targets, every_call, model)
+        print(f"\ngrouping every call's candidates into {recordings / OVERALL}", flush=True)
+        overall = asyncio.run(write_overall(recordings, every_call, model=model))
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
+
+    if overall.error:
+        print(f"error: {OVERALL} not rewritten: {overall.error}", file=sys.stderr)
+        return 1
+    print(
+        f"{overall.path}: {plural(overall.candidates, 'candidate')} in "
+        f"{plural(len(overall.issues), 'issue')} ({overall.summary()})"
+    )
+    print(
+        f"None of them is verified: play {artifacts.CALL_AUDIO} at a row's Listen first moment "
+        f"before promoting it to {BUG_REPORT}."
+    )
+    return 0 if reviewed_all else 1
+
+
+def _review_each(targets: list[Path], every_call: list[Path], model: str) -> bool:
+    """Review `targets` one findings.md each; True if every one was written."""
+    print(f"reviewing {len(targets)} call(s) with {model}", flush=True)
+    results = asyncio.run(
+        review_calls(targets, context=every_call, model=model, on_result=_print_review)
+    )
+    done = [r for r in results if r.findings is not None]
+    everything = Findings(tuple(c for r in done for c in r.findings.clinic))
+    prompt_tokens = sum(r.usage.prompt_tokens for r in done if r.usage)
+    completion_tokens = sum(r.usage.completion_tokens for r in done if r.usage)
+    print(
+        f"\n{len(done)} of {len(results)} calls reviewed: "
+        f"{plural(len(everything.clinic), 'candidate')} ({everything.summary()}); "
+        f"{prompt_tokens:,} tokens in, {completion_tokens:,} out"
+    )
+    return len(done) == len(results)
+
+
+def _call_dir(recordings: Path, name: str) -> Path:
+    """A call named by its number ("08") or by its directory."""
+    if name.isdigit():
+        if found := dialer.call_id_taken(recordings, name):
+            return found
+        raise ValueError(f"no call {int(name):02d} under {recordings}/")
+    path = Path(name)
+    if not (path / artifacts.REPORT).is_file():
+        raise ValueError(f"{path}/ holds no {artifacts.REPORT}; is it a call's directory?")
+    return path
+
+
+def _print_review(result: ReviewResult) -> None:
+    if result.findings is None:
+        print(f"{result.call_dir.name}: no findings: {result.error}", file=sys.stderr, flush=True)
+        return
+    findings = result.findings
+    print(
+        f"{result.call_dir.name} · {plural(len(findings.clinic), 'candidate')} "
+        f"({findings.summary()}) · {plural(len(findings.patient), 'patient note')} · "
+        f"{result.call_dir / FINDINGS}",
+        flush=True,
     )
 
 
