@@ -15,12 +15,10 @@ it has what it called for. Each call leaves `recordings/NN-<scenario>/` with a t
 `report.json` with per-turn latency. `soop review` has Claude draft candidate bugs for each
 call, and only the ones a person confirms by listening go into `reports/bugs.md`.
 
-**Why it is built this way.** Each choice aims at turn-taking that sounds like a person, at low
-cost:
+The ticket requires separate speech-to-text, LLM and text-to-speech stages instead of a
+speech-to-speech model, which also times every stage on every turn and lets one setting swap a
+provider. Within that, each choice aims at turn-taking that sounds like a person, at low cost:
 
-- **Pipeline** - *Why three separate stages?*: The ticket requires separate speech-to-text, LLM
-  and text-to-speech stages instead of a speech-to-speech model. That also times every stage on
-  every turn, and one setting swaps a provider.
 - **STT and turn-taking** - *Why Deepgram Flux with `turn_detection="stt"`?*: Flux ends a turn
   from the words and how they are said, not from silence, so the patient does not answer into a
   receptionist's "let me look that up…". Its early end-of-turn guess starts the LLM before the
@@ -29,22 +27,18 @@ cost:
   with thinking off, because thinking left replies empty or tripled the wait for the first word.
 - **TTS** - *Why Inworld TTS-2 Flash?*: It leads Coval's time-to-first-audio board (75 ms
   median), allows commercial use on its free plan, and gives each scenario its own voice.
-- **Interruptions** - *Why adaptive?*: LiveKit's barge-in model tells a real interruption from
-  an "mm-hmm", so the patient does not stop at every backchannel.
-- **Telephony** - *Why Telnyx?*: LiveKit's own numbers cannot dial out, and Telnyx was the
-  cheaper of the two carriers weighed, with a LiveKit setup guide of its own.
-- **Worker** - *Why run it locally?*: Recordings land next to the code, there is no deploy step,
-  and a change is live on the next call.
-- **Safety** - *Why can't the number be configured?*: A call is the project's one irreversible
-  side effect, so the destination is a code constant checked against a one-entry allowlist.
-  Ringing is capped at 30 s and a call at 5 minutes.
-- **Consent and character** - *Why no consent flow, and why does the bot never admit it is
-  one?*: The callee is an AI agent on a line its operator set aside for test calls, and a bot
-  that admitted it would end most scenarios before they tested anything.
-- **Bug report** - *Why does a person decide?*: Claude drafts candidates against a fixed rubric,
-  but only what a person has heard at the cited timestamp goes into `reports/bugs.md`.
 
-The 28 calls so far came to about $1.70 at list prices, well inside the ticket's $20.
+Adaptive interruption tells a real barge-in from an "mm-hmm", so the patient does not stop at
+every backchannel. Telnyx carries the call because LiveKit's own numbers cannot dial out, and it
+was the cheaper of the two carriers weighed, with a LiveKit setup guide of its own. The worker
+runs locally, so recordings land next to the code, there is no deploy step, and a change is live
+on the next call. A call is the project's one irreversible side effect, so the destination is a
+code constant checked against a one-entry allowlist; ringing is capped at 30 s and a call at 5
+minutes. There is no consent flow, and the patient stays in character, because the callee is an
+AI agent on a line its operator set aside for test calls; a bot that admitted it would end most
+scenarios before they tested anything. Claude drafts candidate bugs against a fixed rubric, but
+only what a person has heard at the cited timestamp goes into `reports/bugs.md`. The 28 calls so
+far came to about $1.70 at list prices, well inside the ticket's $20.
 
 ---
 
