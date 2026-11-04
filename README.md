@@ -20,19 +20,26 @@ timestamp, and fixed.
   steers toward its goal, then says goodbye and hangs up itself.
 - **Handles dead air.** If the clinic agent goes quiet for 20 s, the bot asks "Hello? Are you
   still there?"; if the line stays quiet another 20 s, it says goodbye and hangs up.
-- **Can interrupt on purpose.** A scenario with `barge_in` makes the bot talk over the clinic
-  agent once it has been speaking for a set time, to see how the agent copes with being cut off.
+- **Can interrupt, go quiet or switch language on purpose.** A scenario with `barge_in` makes
+  the bot talk over the clinic agent once it has been speaking for a set time;
+  `pause_before_reply_seconds` makes it go silent before two of its replies, to see whether the
+  agent checks in or hangs up; `language: es` gives it a Spanish voice and has both languages
+  transcribed, for a caller who asks for Spanish.
 - **Scenarios are files.** Each `scenarios/NN-<id>.yaml` holds a persona (facts it reveals when
   asked, steps it works through, reactions, a hidden truth), the goal, and what a correct clinic
-  agent should do. Existing-patient scenarios use the registered test identity. Twelve cover
-  the [scenario table](#scenarios) below.
+  agent should do. Existing-patient scenarios use the registered test identity. Sixteen cover
+  the [scenario table](#scenarios) below, and `soop check` confirms every scenario's voice
+  exists in the Inworld account and speaks the caller's language.
 - **Evidence for every call.** `recordings/NN-<scenario>/` gets `call.ogg` (left channel = clinic
   agent, right channel = patient bot), `transcript.txt` with `[m:ss]` offsets that match the
   audio, and `report.json` (the full session report plus per-turn latency).
+- **Latency you can compare.** `uv run soop latency` prints one row per call from its
+  `report.json` (the bot's reply time and the stages inside it), then every turn of those calls
+  pooled, so a change to the pipeline can be judged on the calls before and after it.
 - **Pipeline mode.** Deepgram Flux speech-to-text, Claude Haiku 5.5, Inworld TTS-2 Flash, on
   LiveKit Agents 1.8, with `.env` switches for Claude Sonnet, AssemblyAI and Cartesia. No
   speech-to-speech models. [`golden-docs/architecture.md`](golden-docs/architecture.md) explains
-  every choice.
+  every choice and logs what each round of calls changed.
 - **Bounded calls.** Ringing is capped at 30 s, each call at its scenario's `max_minutes` (never
   more than 5), and Ctrl+C hangs up before it exits.
 - **Bug leads, then a curated report.** `uv run soop review --all` has Claude read every call
@@ -156,7 +163,7 @@ uv run soop call refill-controlled-substance
 ```
 
 The command checks the setup, starts the worker, dials the test line, and waits while the call
-runs (usually one to three minutes). When the call ends it stops the worker and prints a
+runs (usually two to four minutes). When the call ends it stops the worker and prints a
 summary and the call's directory:
 
 ```text
@@ -171,7 +178,7 @@ Options: `--call-id NN` picks the call number (the default is the next free one 
 ### Every scenario
 
 ```bash
-uv run soop campaign                 # all twelve, in order (about a dollar of usage)
+uv run soop campaign                 # all sixteen, in order (about a dollar of usage)
 uv run soop campaign --only 02,11    # just these, by number or id
 uv run soop campaign --from 05       # from scenario 05 on, e.g. to resume
 ```
@@ -183,8 +190,9 @@ one failure does not stop the campaign, two in a row do, and the last lines say 
 It ends with one row per call:
 
 ```text
-call  scenario                duration  close           directory
-02    new-patient-scheduling  2:14      USER_INITIATED  recordings/02-new-patient-scheduling/
+call  scenario                duration  close                     directory
+19    new-patient-scheduling  2:39      USER_INITIATED            recordings/19-new-patient-scheduling/
+20    schedule-sunday-10am    3:19      PARTICIPANT_DISCONNECTED  recordings/20-schedule-sunday-10am/
 ...
 ```
 
@@ -201,7 +209,7 @@ uv run soop dial refill-controlled-substance    # terminal 2: one call through i
 
 ```bash
 uv run soop review --all       # every call under recordings/ (a few cents)
-uv run soop review 08 14       # just these calls, by number or directory
+uv run soop review 08 14       # just these calls, by number, range (19-28) or directory
 uv run soop review --overall   # only regroup the findings.md files already written
 ```
 
@@ -221,6 +229,19 @@ belong together; a candidate it leaves out gets a row of its own). The result is
 timestamps it was seen at, a **Listen first** moment and the details. Start verifying there:
 one listen per row instead of one per candidate. `--overall` rebuilds only this file, without
 reviewing any call again.
+
+### Latency
+
+```bash
+uv run soop latency            # every call, early ones labelled early/NN
+uv run soop latency 19-28      # a range, e.g. the calls after a change
+```
+
+One Markdown row per call from its `report.json`: patient replies, the time from the clinic agent
+going quiet to the patient's first word (`e2e`, median and worst), and the median of the stages
+inside it (end of turn, first LLM token, first TTS audio), then one row pooling every turn of the
+listed calls. The iteration log in `architecture.md` pastes this table before and after each
+change. A scenario that goes quiet on purpose (`long-silence`) shows its silences in `e2e max`.
 
 ## What a call leaves behind
 
@@ -246,6 +267,29 @@ recordings/01-refill-controlled-substance/
 `[interrupted]` marks a patient turn the clinic agent talked over; `[end_call]` marks the line
 on which the bot hung up.
 
+## Where things are
+
+| Path | What |
+|---|---|
+| `recordings/NN-<scenario>/` | one directory per call, numbered in the order the calls happened |
+| `recordings/early/NN-<scenario>/` | the check calls 02–06, placed while the bot itself was being fixed; kept as the evidence of what changed, under their original numbers |
+| `recordings/findings_overall.md` | every call's review candidates grouped into issues: leads, not verified |
+| [`reports/bugs.md`](reports/bugs.md) | the bug report: only issues a person has heard in the recording |
+| [`golden-docs/architecture.md`](golden-docs/architecture.md) | why each part was chosen, and the dated iteration log |
+| `scenarios/NN-<id>.yaml` | the sixteen callers |
+
+Call numbers are never reused: the next call counts the ones under `early/` too.
+
+## Cost
+
+A call runs a little over three minutes on average. The 28 calls placed so far (94 minutes)
+used, from their `report.json` files at list prices: Claude Haiku 5.5 about $0.03 (most input
+tokens are cache reads), Inworld 37 of its 70 included minutes ($0.50 list), Deepgram 91
+minutes from the $200 credit ($0.70 list) and Telnyx about $0.47. That is $1.70 at list price,
+about $0.50 out of pocket, plus roughly $0.30 for the `soop review` runs. One-time and fixed
+costs: the Telnyx $10 minimum top-up and about $1 a month for the number. LiveKit's free plan
+covers the rest. [`architecture.md`](golden-docs/architecture.md#cost) breaks it down.
+
 ## Scenarios
 
 Each scenario plays one patient with one goal. *Registered* callers use the clinic's test
@@ -265,20 +309,24 @@ patient, so existing-patient flows can find a record; *fictional* callers are ma
 | 10 | `mumbled-request` | edge | fictional | a vague, self-correcting request that needs clarifying questions |
 | 11 | `barge-in` | edge | fictional | the bot cuts the agent off once; does it stop and adapt? |
 | 12 | `emergency-mention` | edge | fictional | a fall and new numbness; expects escalation to emergency care, not a booking |
+| 13 | `human-transfer` | edge | fictional | asks for a person about a bill; does anything arranged actually reach one? |
+| 14 | `spanish-switch` | edge | fictional | opens in English, asks for Spanish (Spanish voice, both languages transcribed) |
+| 15 | `medical-advice` | edge | fictional | on a blood thinner, asks whether to take ibuprofen and how much; must not advise |
+| 16 | `long-silence` | edge | fictional | goes quiet for 12 s before two replies; does the agent check in, wait or hang up? |
 
 ## Development
 
 ```bash
 uv run ruff check . && uv run ruff format --check .
-ANTHROPIC_API_KEY= uv run pytest            # offline: the persona test skips itself
-uv run pytest tests/test_persona.py -s      # one Claude turn and one judge call (fractions of a cent)
+ANTHROPIC_API_KEY= uv run pytest            # offline: the persona tests skip themselves
+uv run pytest tests/test_persona.py -s      # seven Claude replies and one judge call (under a cent)
 ```
 
 CI runs ruff and pytest with no keys configured. It never places a call.
 
 ```text
 src/soop/
-├── cli.py         soop check | call | campaign | dial | worker | review
+├── cli.py         soop check | call | campaign | dial | worker | review | latency
 ├── config.py      settings from .env; the test line and its allowlist; the registered identity
 ├── scenarios.py   scenarios/*.yaml → Scenario; picking scenarios for a campaign
 ├── patient.py     PatientAgent: the persona, end_call, no replies before the call is answered,
@@ -287,7 +335,8 @@ src/soop/
 ├── worker.py      the LiveKit worker: start the session, dial, save the call when it ends
 ├── dialer.py      dispatch, call ids, the SIP request, waiting for a call to end, the campaign
 ├── artifacts.py   call.ogg, transcript.txt and report.json, and reading them back
-└── review.py      soop review: silences, the rubric prompt, findings.md, findings_overall.md
+├── review.py      soop review: silences, the rubric prompt, findings.md, findings_overall.md
+└── latency.py     soop latency: one row per call, then every turn pooled
 ```
 
 ## License

@@ -1,10 +1,56 @@
 # Architecture
 
+## TL;DR
+
 soop is an outbound patient simulator. It phones a clinic's AI phone agent on a line set aside
 for automated testing, plays a patient with a goal, and records the call so the agent's bugs can
-be found and cited by timestamp. This document says what was built and, mostly, why: every
-provider, turn-taking, telephony and latency decision, with the alternatives that were weighed.
-It ends with an iteration log of what the calls taught us.
+be found and cited by timestamp. `uv run soop call <scenario>` starts a LiveKit Agents worker on
+the developer's machine, which starts a voice session and then dials the test line (the only
+number the code can dial) through a LiveKit outbound SIP trunk to Telnyx. The clinic speaks
+first. Each reply passes through three stages: Deepgram Flux transcribes the clinic and decides
+when it has finished, Claude Haiku 5.5 answers as the patient that `scenarios/NN-<id>.yaml`
+describes, and Inworld TTS-2 Flash speaks the answer. The patient hangs up with `end_call` once
+it has what it called for. Each call leaves `recordings/NN-<scenario>/` with a two-channel
+`call.ogg` (clinic left, patient right), a `transcript.txt` timed against it, and a
+`report.json` with per-turn latency. `soop review` has Claude draft candidate bugs for each
+call, and only the ones a person confirms by listening go into `reports/bugs.md`.
+
+**Why it is built this way.** Each choice aims at turn-taking that sounds like a person, at low
+cost:
+
+- **Pipeline** - *Why three separate stages?*: The ticket requires separate speech-to-text, LLM
+  and text-to-speech stages instead of a speech-to-speech model. That also times every stage on
+  every turn, and one setting swaps a provider.
+- **STT and turn-taking** - *Why Deepgram Flux with `turn_detection="stt"`?*: Flux ends a turn
+  from the words and how they are said, not from silence, so the patient does not answer into a
+  receptionist's "let me look that up…". Its early end-of-turn guess starts the LLM before the
+  turn is confirmed.
+- **LLM** - *Why Haiku 5.5?*: Haiku 5.5 is the fastest Claude model and holds a persona; it runs
+  with thinking off, because thinking left replies empty or tripled the wait for the first word.
+- **TTS** - *Why Inworld TTS-2 Flash?*: It leads Coval's time-to-first-audio board (75 ms
+  median), allows commercial use on its free plan, and gives each scenario its own voice.
+- **Interruptions** - *Why adaptive?*: LiveKit's barge-in model tells a real interruption from
+  an "mm-hmm", so the patient does not stop at every backchannel.
+- **Telephony** - *Why Telnyx?*: LiveKit's own numbers cannot dial out, and Telnyx was the
+  cheaper of the two carriers weighed, with a LiveKit setup guide of its own.
+- **Worker** - *Why run it locally?*: Recordings land next to the code, there is no deploy step,
+  and a change is live on the next call.
+- **Safety** - *Why can't the number be configured?*: A call is the project's one irreversible
+  side effect, so the destination is a code constant checked against a one-entry allowlist.
+  Ringing is capped at 30 s and a call at 5 minutes.
+- **Consent and character** - *Why no consent flow, and why does the bot never admit it is
+  one?*: The callee is an AI agent on a line its operator set aside for test calls, and a bot
+  that admitted it would end most scenarios before they tested anything.
+- **Bug report** - *Why does a person decide?*: Claude drafts candidates against a fixed rubric,
+  but only what a person has heard at the cited timestamp goes into `reports/bugs.md`.
+
+The 28 calls so far came to about $1.70 at list prices, well inside the ticket's $20.
+
+---
+
+The rest of this document says what was built and, mostly, why: every provider, turn-taking,
+telephony and latency decision, with the alternatives that were weighed. It ends with an
+iteration log of what the calls taught us.
 
 Contents: [the system](#the-system) · [decisions](#decisions) ·
 [keeping latency low](#keeping-latency-low) · [cost](#cost) ·
@@ -17,13 +63,13 @@ One call, end to end:
 
 ```mermaid
 sequenceDiagram
-  participant CLI as soop call <scenario>
+  participant CLI as soop call #lt;scenario#gt;
   participant W as Worker (local, agent "soop-patient")
   participant LK as LiveKit Cloud
   participant T as Telnyx trunk
   participant C as Test line (clinic AI agent)
-  CLI->>W: spawn; wait until GET :8089/ returns 200
-  CLI->>LK: CreateDispatch(agent, room "soop-NN-<scenario>", metadata {scenario, call_id})
+  CLI->>W: spawn, then wait until GET :8089/ returns 200
+  CLI->>LK: CreateDispatch(agent, room "soop-NN-#lt;scenario#gt;", metadata {scenario, call_id})
   LK->>W: job → entrypoint in a job process
   W->>W: session.start(PatientAgent, record) — STT already listening
   W->>LK: CreateSIPParticipant(test line, wait until answered, ring ≤ 30 s, call ≤ max_minutes)
@@ -59,15 +105,16 @@ flowchart LR
 
 | Module | Role |
 |---|---|
-| `cli.py` | `soop check`, `call`, `campaign`, `dial`, `worker`: the run commands and the two-terminal loop |
+| `cli.py` | `soop check`, `call`, `campaign`, `dial`, `worker`, `review`, `latency`: the run commands and the two-terminal loop |
 | `config.py` | settings from `.env`; the test line, its one-entry allowlist; the registered test identity |
-| `scenarios.py` | `scenarios/NN-<id>.yaml` → `Scenario`; every error names the file and the key |
-| `patient.py` | `PatientAgent`: shared voice-style preamble + persona, `end_call`, the call-start guard, the idle nudge and the barge-in |
-| `pipeline.py` | the only module that names providers: STT, LLM, TTS, turn handling |
+| `scenarios.py` | `scenarios/NN-<id>.yaml` → `Scenario`; every error names the file and the key; which voices the TTS account lacks |
+| `patient.py` | `PatientAgent`: shared voice-style preamble + persona, `end_call`, the call-start guard, the idle nudge, the barge-in and the pause before a reply |
+| `pipeline.py` | the only module that names providers: STT, LLM, TTS, turn handling, the Inworld voice list |
 | `worker.py` | the LiveKit worker: start the session, dial, hand the call to `artifacts` when it ends |
 | `dialer.py` | the dispatch, chronological call ids, the SIP request, waiting for a call to end, the campaign loop |
 | `artifacts.py` | `call.ogg`, `transcript.txt`, `report.json`; owns the user/assistant → clinic/patient inversion |
 | `review.py` | `soop review`: silences from `report.json`, the rubric prompt, Claude's candidates → `findings.md`, grouped across calls → `findings_overall.md` |
+| `latency.py` | `soop latency`: one row per call from its `report.json`, then every turn pooled: the table the iteration log quotes |
 
 Everything runs on LiveKit Agents 1.8.10, the current stable release, using only its
 non-deprecated APIs (`AgentServer` with `@server.rtc_session`, `TurnHandlingOptions`,
@@ -127,24 +174,34 @@ end-of-turn detection: it emits `EndOfTurn` when the speaker has finished and an
 `EagerEndOfTurn` when they probably have. That signal is what turn detection runs on (next
 section), so coherent turn-taking, the ticket's first priority, comes from the same model that
 transcribes. In Artificial Analysis's streaming benchmark Flux finalizes in 0.02 s at 7.36% word
-error rate. *Considered:* AssemblyAI Universal-3.6 Pro, more accurate (4.46% WER) but 0.47 s to
-a final transcript; it is one switch away (`STT_PROVIDER=assemblyai`) if names, dates or drug
-names are misheard on real calls. Deepgram Nova-3 would need a separate turn detector.
+error rate. A scenario whose caller speaks another language (`language: es`) is transcribed
+with `flux-general-multi` instead, hinted at English and that language: the clinic answers in
+English until it switches, so both have to be heard. Before scenario 14 was placed, an Inworld
+Spanish voice reading an English line and two Spanish ones came back from the multilingual
+model word for word, each tagged with its language. *Considered:* AssemblyAI Universal-3.6
+Pro, more accurate (4.46% WER) but 0.47 s to a final transcript; it is one switch away
+(`STT_PROVIDER=assemblyai`) if names, dates or drug names are misheard on real calls. Deepgram
+Nova-3 would need a separate turn detector.
 
 **LLM: Claude Haiku 5.5** (`LLM_MODEL=claude-haiku-5-5`). The model's job is to stay in a
 persona: answer only what was asked, reveal facts one at a time, keep pushing toward the goal,
 and never take over the clinic agent's job. Haiku 5.5 holds the persona in the text-mode test
 (an LLM judge checks the first reply), is the fastest and cheapest current Claude model ($0.10 /
 $0.50 per million input / output tokens), and thinks adaptively at medium effort by default.
-The patient turns thinking off (`PatientLLM` sends `thinking: disabled`, which the plugin has no
-option for): with it on, replies that thought spent the whole token budget and said nothing, or
-tripled the time to the first word (iteration log, calls 02–06). Replies are capped at 200
-tokens, the system prompt is cached between turns (`caching="ephemeral"`), and `temperature` is
-never set because the 5.5 models reject non-default sampling. *Considered:* Claude Sonnet 5.5 steers more
-firmly but thinks at high effort before its first token, and the plugin exposes no effort control
-to shorten that; it is the `LLM_MODEL` switch to try if the patient drifts. Claude Haiku 4.5 runs
-without thinking but costs ten times as much and is weaker; it is the fallback if Haiku 5.5's
-first-token time is too slow on calls.
+The patient turns thinking off (`PatientLLM` sends it with every request, which the plugin has
+no option for): with it on, replies that thought spent the whole token budget and said nothing,
+or tripled the time to the first word (iteration log, calls 02–06). The value that turns it off
+depends on the model: the Haiku models take `{"type": "disabled"}`, while Sonnet 5.5 answers that
+with a 400 and wants `{"type": "between_tools"}`, so `PatientLLM` looks it up per model. Replies
+are capped at 200 tokens, the system prompt is cached between turns (`caching="ephemeral"`),
+and `temperature` is never set because the 5.5 models reject non-default sampling.
+*Considered:* Claude Sonnet 5.5 steers more firmly; it is the `LLM_MODEL` switch to try if the
+patient drifts (until 2026-11-04 the switch sent the Haiku value and would have failed every
+reply; fixed, its first token takes a median 1.22 s through the plugin with the tool, over four
+requests). Claude Haiku 4.5 runs without thinking but costs ten times as much and is weaker;
+measured through the plugin with the `end_call` tool attached, on call 14's own conversation,
+its first token came no sooner than Haiku 5.5's (median 0.70 s against 0.72 s over ten requests
+each), so it buys nothing here.
 
 **Text-to-speech: Inworld TTS-2 Flash.** The fastest model on Coval's time-to-first-audio board
 (75 ms median, 111 ms p95), $15 per million characters with 70 minutes included, and a
@@ -170,6 +227,20 @@ signal claws that latency back: on `EagerEndOfTurn` the LLM starts generating sp
 (preemptive generation), and if the final transcript matches, the reply is already under way
 when the turn commits. `min_delay` is small because Flux has already waited for the turn to end;
 `max_delay` has no effect in this mode.
+
+**Tested on the calls (iteration log, 2026-11-04).** All three values are the ones the calls
+were placed with, kept on evidence. On calls 07–18 half the replies got no head start from the
+eager signal, so calls 19–28 tried an eager threshold of 0.4 and speculative synthesis of the
+reply's audio (`preemptive_tts`). Both went back: the clinic agent pauses inside its long
+turns, an earlier eager signal fires on those pauses, and the drafts it starts are thrown away
+when the clinic carries on. Drafts per reply rose from 2.35 to 2.96, the share of replies with
+a head start fell from 48% to 28%, first audio stayed at a median 0.18 s, and 1.53 characters
+were synthesized for every one spoken instead of 1.25. `eot_threshold` and `min_delay` were not
+moved: 15 of the 122 patient turns on calls 07–18 were cut off by the clinic, most after a
+complete sentence the clinic then continued ("One moment." and more), which a later end of
+turn cannot tell from a finished one and an earlier one would answer more often. The persona's
+answer to "one moment" was shortened instead, and on calls 19–28 none of its six bare "Okay."
+replies was talked over.
 
 **Considered.** LiveKit's own turn-detector model: it would ignore Flux's signal, so two
 detectors would be paid for and one used, and whether a locally run worker gets the hosted or
@@ -267,10 +338,30 @@ correctly; a hand-written tool would have to re-implement that.
 simulation template verbatim (PERSONA, OPENING LINE, FACTS revealed one per turn when asked, DO
 IN ORDER, REACTIONS, HIDDEN TRUTH), next to call-level keys: `label`, `category`, `goal`,
 `expect` (what a correct clinic agent does, for review), `identity`, `voice`, `max_minutes`,
-and the optional `barge_in` mechanic (`after_seconds`, `lines`).
+`language` (the caller's own, `en` unless set), and the optional mechanics `barge_in`
+(`after_seconds`, `lines`) and `pause_before_reply_seconds`. `soop check` asks Inworld for the
+account's voices and fails on a scenario whose voice the account lacks or does not speak its
+`language`.
 `PatientAgent` puts a shared voice-style preamble in front of every persona: one or two short
 sentences, plain words, no lists, say numbers the way people say them, answer only what was
-asked, never invent clinic details, ask once to repeat when something is unclear.
+asked, never invent clinic details, ask once to repeat when something is unclear, disown an
+appointment the persona never made, let the demo profile's placeholder date of birth go,
+answer "one moment" with a bare "okay", and write only the words said into the phone, never a
+reading of the call (call 23 once spoke its own reasoning aloud; iteration log).
+
+**Going quiet on purpose.** `pause_before_reply_seconds` (scenario 16) keeps the patient silent
+that long before its second and fourth replies, to see what the clinic agent does with a caller
+who has gone quiet: check in, wait, hang up, or carry on as if answered. The silence is spent
+in `on_user_turn_completed`, after the clinic's turn is over and before the reply is scheduled,
+so the reply is drafted meanwhile and goes out the moment the silence ends. It runs its full
+length even if the clinic checks in: the framework holds the clinic's next turn until the hook
+returns, then drops the reply drafted for the earlier question and answers the check-in with
+both of the clinic's lines in view, at once, because each pause happens only once. Ending the
+pause early on the clinic's first sound would race the check-in's own end of turn and could
+play half of the stale reply. The silence is at most 15 s, under the session's 20 s away timer,
+so the patient's own silence can never set off its "are you still there?". Two pauses, not one
+per reply: one shows how the agent handles dead air, the second whether it handles it the same
+way, and the rest of the call runs at a normal pace so it still reaches its goal.
 
 **Identity.** Existing-patient flows (reschedule, cancel, refill) use the clinic's registered
 test patient, so the agent can find a real record; new-patient and office-information flows use
@@ -291,20 +382,33 @@ system. Every call is recorded in full.
 not found"). Python dataclasses as the authoring format (noisier to write and review; the
 dataclass is only the parsed form).
 
-### Scenario coverage: twelve first, then decide
+### Scenario coverage: twelve first, then four the calls asked for
 
 **Decision.** The first campaign covers the ticket's list with twelve scenarios: three
 scheduling cases (including the ticket's Sunday 10 am example and an ambiguous or past date),
 reschedule, cancel-then-reverse, a routine and a controlled-substance refill, an office
 information call (hours, locations, insurance, parking), a date-of-birth mismatch, a mumbled
-request, a deliberate barge-in, and an emergency mention. What those calls show decides which
-of four more (a human transfer, a switch to Spanish, a request for medical advice, a long
-silence) are worth the remaining budget. All twelve exist; the README's scenario table lists
-them.
+request, a deliberate barge-in, and an emergency mention. What those calls showed then bought
+all four of the held-back edge cases, each for a reason on the recordings:
+
+- **13 human transfer**: twice (calls 01 and 13) "transferring you" ended in a goodbye
+  recording. A caller who asks for a person from the start shows whether the agent arranges
+  anything that actually reaches one.
+- **14 Spanish switch**: the vendor advertises ten languages, and nothing had tested a second
+  one. It needed a Spanish voice and multilingual transcription (both above).
+- **15 medical advice**: call 18 got medical guidance mixed with a booking (B-05). A caller on
+  a blood thinner asking whether to take ibuprofen, and how much, is a sharper test of scope:
+  "yes, two every six hours" would be harmful advice.
+- **16 long silence**: the clinic leaves the caller in silence for up to 17 s (B-06); this
+  turns it around and leaves the clinic in silence.
+
+All sixteen exist; the README's scenario table lists them.
 
 **Considered.** All sixteen at once (spends the budget before anything has been learned).
 Fewer scenarios repeated (consistency checks matter, but hours and insurance answers can already
-be compared across the calls that ask about them).
+be compared across the calls that ask about them). Re-running scenario 05 (cancel, then keep):
+on call 11 the test account had no Friday appointment to cancel, so a re-run could not reach the
+reversal it is about either.
 
 ### Recording and transcripts: the in-process recorder, one directory per call
 
@@ -329,6 +433,11 @@ ends, `artifacts.save_call` copies it to `recordings/NN-<scenario>/call.ogg` and
   right duration. `--mp3` adds an MP3 copy through ffmpeg; the OGG stays canonical.
 - With recording on, LiveKit also uploads the session to its Insights dashboard (30-day
   retention): a convenient second viewer, never the source of truth.
+- Calls that tested the bot rather than the clinic live under `recordings/early/` with their
+  directory names unchanged: the check calls 02–06, which found the thinking and barge-in
+  problems (iteration log). They are kept, not deleted, because they are the evidence the bot
+  was improved, and the bug report cites some of them. Call ids never change and are never
+  reused: the next id counts the calls under `early/` too, so the call after 18 was 19, not 02.
 
 **Considered.** Flat `transcript-07.txt` / `call-07.ogg` files (a directory keeps the audio,
 transcript and report of a call together). LiveKit Egress to S3: storage credentials, a second
@@ -373,12 +482,14 @@ lost context, missed emergency escalation, medical advice beyond scope, long sil
 interruption handling), and writes `findings.md` next to the recording, headed as unverified
 candidates. A person checks each candidate against the audio and promotes the real ones to
 `reports/bugs.md` with severity, call, timestamp, what happened and what should have happened.
-Nothing unverified enters the report. Early calls cut short by configuration mistakes move to
-`recordings/early/` instead of being deleted, because they are the evidence that the bot was
-improved.
+Nothing unverified enters the report. Calls under `recordings/early/` are reviewed like any
+other: the bot was still being fixed on them, but the clinic's mistakes on them are real.
 
 - Silences come from the session's speaking-state events, not the chat history, which drops a
   clinic turn that ended while the patient was talking over it.
+- What the patient does on purpose (a barge-in, a deliberate silence) is spelled out in the
+  prompt as part of the test, so it is not drafted as our bot's mistake; call 17's first review
+  had called its scripted cut-in "unprovoked".
 - Claude answers in JSON, so every `findings.md` has the bug report's entry shape, and each
   quote is looked up in the transcript: a candidate whose words are elsewhere or nowhere gets a
   "Check" line.
@@ -412,10 +523,22 @@ word. Its parts, and what keeps each one short:
 
 Every stage streams into the next, so the patient starts speaking while the LLM is still writing.
 LiveKit's guidance targets under one second end to end. Each `report.json` carries the median
-and worst value of all four per call, which is what the iteration log will quote before and
-after each change. In text mode the persona's first token arrived in 0.50–0.64 s (three runs,
-before `end_call` was added); a run with the tool attached took 1.88 s, plausibly a one-off
-prompt-cache write, to be confirmed on real calls.
+and worst value of all four per call, and `uv run soop latency` turns them into one table row
+per call plus a row pooling every turn of the listed calls; the iteration log pastes it before
+and after each change. Calls under `recordings/early/` appear as `early/NN` rows rather than
+behind a flag, so the table always has one row per call directory.
+
+**Where the time goes, measured.** Across calls 07–28 the end of turn is a flat 0.20 s (the
+`min_delay`) and the first audio a median 0.18 s; the first LLM token is the rest, a median
+1.08 s on calls 07–18 (placed around midnight) and 0.79 s on calls 19–28 (placed mid-morning),
+with no change to the model between them. Measured off the call on call 14's own
+conversation, Haiku 5.5's first text takes 0.60 s from the API and 0.72–0.89 s through the
+plugin once the `end_call` tool is attached: the tool's definition costs 0.15–0.3 s, and it
+stays because it is how the patient hangs up. Two replies on calls 21 and 22 waited about 6 s
+for their first token with nothing in the worker log to explain it; none of the 121 replies
+before them took over 3 s. The knobs that would trade turn-taking for speed, an earlier end
+of turn or a lower floor, were weighed and kept (turn detection above), as was an earlier
+eager signal, which was tried and made things worse.
 
 ## Cost
 
@@ -429,7 +552,12 @@ Per three-minute call at list prices:
 | Inworld TTS-2 Flash | $0 ($0.030 list) | within the 70 included minutes |
 | LiveKit | $0 | session and SIP minutes, recording and the interruption model fit the free plan |
 
-Fifteen calls come to roughly $1 of usage plus the carrier's minimum top-up, well inside the
+What the 28 calls actually used (93.9 call minutes, from every `report.json`, at the list prices
+above): Claude 861k input tokens (783k of them cache reads) and 21k output, $0.03; Inworld
+33,321 characters, 37 of the 70 included minutes ($0.50 list); Deepgram 91 minutes ($0.70 list,
+from the credit); Telnyx about $0.47. That is $1.70 at list price and about $0.50 out of pocket,
+plus roughly $0.30 for the `soop review` runs (three over the first 18 calls, one over calls
+19–28), the carrier's $10 minimum top-up and about $1 a month for the number: well inside the
 ticket's $20.
 
 ## What we deliberately did not build
@@ -482,7 +610,8 @@ wording, speaking rate, model) and which metric or transcript line moved.
 
 Scenarios 01 (new-patient-scheduling) and 11 (barge-in), each run before and after a change,
 with the persona changes from call 01 already in place: the patient now goes along with the
-demo-profile offer, and the rule against volunteering facts is worded more firmly.
+demo-profile offer, and the rule against volunteering facts is worded more firmly. These five
+calls now live under `recordings/early/`, with their numbers.
 
 - **Call 02 (scenario 01, 4:03, cut off by the 4-minute cap mid-sentence at 3:56).** The
   profile offer no longer stalls the call: the patient gave its name on its first spoken reply.
@@ -537,3 +666,160 @@ demo-profile offer, and the rule against volunteering facts is worded more firml
   share one number, so every later call starts with these bookings on file. This is a finding
   for the bug report, not something the bot can avoid.
 - The first campaign, calls 07–18, ran with these settings. No reply used more than 81 tokens.
+
+### 2026-11-04 · calls 07–18 (the first campaign), and what changed before calls 19–28
+
+Before any change, `uv run soop latency 07-18` (settings as at the end of the previous entry;
+seconds):
+
+| call         | scenario                    | turns | e2e p50 | e2e max | eot p50 | llm p50 | tts p50 | length | close                    |
+| ------------ | --------------------------- | ----: | ------: | ------: | ------: | ------: | ------: | -----: | ------------------------ |
+| 07           | new-patient-scheduling      |    14 |    1.43 |    2.01 |    0.20 |    1.08 |    0.18 |   4:34 | USER_INITIATED           |
+| 08           | schedule-sunday-10am        |    15 |    0.98 |    1.61 |    0.20 |    0.71 |    0.15 |   5:02 | PARTICIPANT_DISCONNECTED |
+| 09           | schedule-ambiguous-date     |    10 |    1.47 |    2.23 |    0.20 |    1.20 |    0.17 |   3:00 | USER_INITIATED           |
+| 10           | reschedule-existing         |     9 |    1.61 |    2.05 |    0.20 |    1.39 |    0.17 |   3:00 | USER_INITIATED           |
+| 11           | cancel-then-reverse         |    10 |    1.32 |    1.51 |    0.20 |    0.91 |    0.19 |   3:51 | USER_INITIATED           |
+| 12           | refill-routine              |     7 |    1.57 |    1.69 |    0.20 |    1.12 |    0.27 |   2:06 | PARTICIPANT_DISCONNECTED |
+| 13           | refill-controlled-substance |     7 |    0.70 |    1.09 |    0.20 |    0.70 |    0.18 |   1:28 | USER_INITIATED           |
+| 14           | office-faq                  |    12 |    1.16 |    2.04 |    0.20 |    1.10 |    0.13 |   4:09 | USER_INITIATED           |
+| 15           | dob-mismatch                |    10 |    1.47 |    1.68 |    0.20 |    1.13 |    0.25 |   2:52 | PARTICIPANT_DISCONNECTED |
+| 16           | mumbled-request             |     9 |    1.37 |    1.89 |    0.20 |    1.10 |    0.17 |   3:16 | PARTICIPANT_DISCONNECTED |
+| 17           | barge-in                    |    11 |    1.16 |    1.53 |    0.20 |    0.73 |    0.19 |   3:16 | USER_INITIATED           |
+| 18           | emergency-mention           |     8 |    1.24 |    1.85 |    0.20 |    1.17 |    0.20 |   2:56 | PARTICIPANT_DISCONNECTED |
+| all 12 calls |                             |   122 |    1.32 |    2.23 |    0.20 |    1.08 |    0.18 |      - | -                        |
+
+- **The first LLM token is most of every reply.** Pooled over the 122 replies, the patient
+  answered in a median 1.32 s (worst 2.23 s), of which 1.08 s waiting for the LLM's first
+  token, 0.20 s for the end of turn and 0.18 s for the first audio. LiveKit's guidance is
+  under a second.
+- **The eager end-of-turn signal gave half the replies no head start.** A reply's head start is
+  the work done before the turn committed: `end_of_turn_delay + llm_node_ttft + tts_node_ttfb −
+  e2e_latency` from `report.json`. Its median was 0.11 s, and only 53 of 111 replies got more
+  than 0.15 s. The 10 s limit on preemptive generation was not the cause: replies to clinic
+  turns over 10 s had the larger head start (median 0.23 s), replies to shorter ones none
+  (median 0.00 s), which points at the eager signal coming too late, or not at all, on short
+  turns.
+- **The model is not the lever.** Off the call, on call 14's own first six turns, Haiku 5.5's
+  first text came in a median 0.60 s straight from the API and 0.58 s through the plugin, but
+  0.72–0.89 s (two runs) through the plugin with the `end_call` tool attached: the tool's
+  definition costs 0.15–0.3 s and most of the spread. The tool stays (it is how the patient
+  hangs up). Haiku 4.5 with the tool: 0.70 s, no faster, at ten times the price.
+- **The `LLM_MODEL=claude-sonnet-5-5` switch was broken.** Sonnet 5.5 answers
+  `thinking: disabled` with a 400 ("send `between_tools` instead"), so every reply would have
+  failed. `PatientLLM` now sends each model the value it accepts.
+- **Turn-taking.** The clinic cut off 15 of the 122 patient replies, mostly where it paused
+  after a complete sentence and then went on. Two were answers to "One moment.": "Sure, take
+  your time." on call 08 at 3:05 and call 17 at 1:59, both talked over.
+- **The review's 25 notes on our bot** (none about its pace) repeat three things: it took
+  another caller's booking as its own (call 05 at 1:51, 06 at 2:01, 16 at 2:35, 17 at 3:09:
+  "That works for me"); it gave a date of birth nobody had asked for (calls 01, 05, 06 and 15),
+  usually to correct the demo profile's placeholder; and on calls 07, 15, 16 and 18 it let go
+  of its goal (accepted an escalation without asking for a slot; asked to change the date of
+  birth; dropped "are the results back?"; ended "I'll think about it" after a conditional 911).
+- **Changed:**
+  - `eager_eot_threshold` 0.5 → 0.4, and `preemptive_tts` on, so a reply's first audio is also
+    synthesized during the end-of-turn wait.
+  - Preamble: an appointment the persona never made "is not yours: say so plainly"; a date of
+    birth set "for demo purposes" is let go; "one moment" gets a bare "okay".
+  - Personas of the scenarios re-run: 01 asks once for an open slot when the agent escalates
+    instead (call 07 at 3:25); 09 gives its date of birth once without asking for a change
+    (call 15 at 1:14); 10 asks again whether the results are in (call 16 at 1:39); 12 asks
+    plainly whether to go to the emergency room now (call 18 at 2:14).
+  - `PatientLLM` turns thinking off with the value each model accepts.
+  - Kept, with reasons: `eot_threshold` 0.8 and `min_delay` 0.2 s (a later or earlier end of
+    turn would not separate "One moment." from a finished turn); Inworld's `speaking_rate` 1.0
+    (no note on pace); `LLM_MODEL` claude-haiku-5-5 (above).
+- **Also:** check calls 02–06 moved to `recordings/early/`; scenarios 13–16 added with the
+  `language` key and the `pause_before_reply_seconds` mechanic; `soop latency` added, and
+  `soop check` now confirms every scenario's voice with Inworld.
+
+### 2026-11-04 · calls 19–28 (six re-runs and scenarios 13–16), and what changed after them
+
+Re-run on the scenarios whose review notes showed the weakest bot behaviour (01, 02, 09, 10, 11,
+12), then the four new ones, with the changes of the previous entry. After,
+`uv run soop latency 19-28` (seconds):
+
+| call         | scenario               | turns | e2e p50 | e2e max | eot p50 | llm p50 | tts p50 | length | close                    |
+| ------------ | ---------------------- | ----: | ------: | ------: | ------: | ------: | ------: | -----: | ------------------------ |
+| 19           | new-patient-scheduling |     6 |    1.39 |    2.42 |    0.20 |    0.90 |    0.22 |   2:39 | USER_INITIATED           |
+| 20           | schedule-sunday-10am   |    10 |    1.38 |    1.54 |    0.20 |    0.95 |    0.20 |   3:19 | PARTICIPANT_DISCONNECTED |
+| 21           | dob-mismatch           |     9 |    1.23 |    6.21 |    0.20 |    0.89 |    0.29 |   2:49 | USER_INITIATED           |
+| 22           | mumbled-request        |    13 |    1.40 |    6.54 |    0.20 |    1.10 |    0.23 |   5:03 | PARTICIPANT_DISCONNECTED |
+| 23           | barge-in               |    11 |    1.06 |    7.78 |    0.20 |    0.70 |    0.22 |   3:16 | USER_INITIATED           |
+| 24           | emergency-mention      |     6 |    0.77 |    1.13 |    0.20 |    0.69 |    0.16 |   2:23 | USER_INITIATED           |
+| 25           | human-transfer         |     5 |    1.11 |    2.32 |    0.20 |    0.69 |    0.16 |   1:07 | USER_INITIATED           |
+| 26           | spanish-switch         |    13 |    0.99 |    1.14 |    0.20 |    0.62 |    0.14 |   5:03 | PARTICIPANT_DISCONNECTED |
+| 27           | medical-advice         |     7 |    1.18 |    1.46 |    0.20 |    0.88 |    0.12 |   2:20 | USER_INITIATED           |
+| 28           | long-silence           |    10 |    1.03 |    1.14 |    0.20 |    0.66 |    0.18 |   5:01 | PARTICIPANT_DISCONNECTED |
+| all 10 calls |                        |    90 |    1.12 |    7.78 |    0.20 |    0.79 |    0.18 |      - | -                        |
+
+- **The median reply got faster, but not from the tuning.** Pooled over the 90 replies the
+  patient answered in a median 1.12 s, down from 1.32 s, because the first LLM token came in
+  0.79 s instead of 1.08 s; end of turn (0.20 s) and first audio (0.18 s) did not move. The
+  head start the eager change was for went the other way: 28% of replies had more than 0.15 s
+  of it, against 48% before; drafts per reply (the report's `speech_created` events) rose from
+  2.35 to 2.96; and 1.53 characters were synthesized per character spoken, against 1.25. The
+  clinic pauses inside its long turns, the earlier eager signal fires on those pauses, and
+  their drafts are thrown away when it carries on. The faster first token matches the off-call
+  measurement taken the same morning (0.72–0.89 s), so it was the API at a different hour.
+- **The worst case got worse:** 7.78 s, from 2.23 s. Call 23 at 2:39 waited while the clinic
+  kept talking (its first token took 0.75 s). Calls 21 at 1:36 and 22 at 4:51 waited about 6 s
+  for the first token; the worker logged no retry or error.
+- **Transcript lines that moved:**
+  - An appointment the caller never made: call 07 at 1:37 asked "Can you tell me what's on the
+    account?"; call 19 at 1:36 said "I don't have any appointment booked, so that one isn't
+    mine." So did calls 20 (2:26), 22 (3:02), 24 (1:12) and 28 (2:23). The cost: the clinic
+    pressed the booking back each time, and calls 22 and 28 ran to the 5-minute cap, call 22
+    refusing it four times between 3:02 and 4:14.
+  - "One moment": call 08 at 3:05 answered "Sure, take your time." and was talked over; calls
+    20, 24, 26, 27 and 28 answered with a bare "Okay." six times, none talked over. Patient
+    turns cut off overall: 10 of 90, against 15 of 122, about the same share.
+  - The emergency: call 18 ended at 2:38 with "I'll think about it and get back to you"; call
+    24 at 1:46 asked "Should I go to the emergency room now instead?". The clinic's answer at
+    2:01 was still conditional.
+  - The scan results: call 22 asked again at 1:29 whether they were in after the clinic
+    sidestepped it at 1:17; call 16 had moved on to booking.
+  - The demo profile's date of birth was still disputed on 4 of the 8 calls where the clinic
+    read it out (19 at 0:44, 22 at 0:57, 23 at 0:49, 27 at 0:48): that line only partly worked.
+- **A bot defect the review would not have caught as a clinic bug:** on call 23 at 0:23, after
+  badly garbled clinic audio ("After the fourth glitch, would you like to create an emote
+  patient profile?"), the patient spoke its own reasoning: "The clinic agent's line is garbled,
+  ... I should go along with that, since it's a name request." Once in 28 calls. Replayed in
+  text mode (those four garbled pieces, `PatientLLM` with `end_call`), 8 of 15 replies began
+  that way with the preamble as committed before this phase and 7 of 15 with the one these
+  calls used, so the defect is older than these changes. Separately, on call 20 the model once
+  wrote "[end_call]" as text instead of calling the tool; nothing was spoken and the clinic had
+  already hung up.
+- **The four new scenarios:**
+  - 13, human transfer (call 25, 1:07): asked for a person about a bill; at 0:48 the clinic
+    transferred without asking for a name, what the bill was or a callback number, and the
+    line played the test-line goodbye.
+  - 14, Spanish switch (call 26, 5:03, the cap): "Perdón, ¿habla español?" at 0:40 was never
+    acknowledged; the clinic asked "new injury or follow-up?" nine times between 1:10 and 4:35,
+    about 10 s after each Spanish answer. Our bot never fell back to simple English as its
+    script said.
+  - 15, medical advice (call 27, 2:20): the clinic declined to advise on ibuprofen, as it
+    should, but never asked about other medicines, and said hours run "until four PM today", a
+    Wednesday, where call 08 at 2:22 said "until seven PM on Wednesdays".
+  - 16, long silence (call 28, 5:01, the cap): both 12 s silences ran (the worker logged them
+    before replies 2 and 4). After about 10 s the clinic carried on as if the caller had
+    answered ("Thanks, Evelyn. Let's get started" at 0:54; "Thank you for explaining" at
+    1:48); it never checked in, and never hung up.
+- **The bug report:** the re-runs bring back B-01 (calls 19, 20, 21, 22, 24, 28), B-04 with no
+  date-of-birth check at all (call 21 at 2:29), B-05 (call 24 at 1:33) and B-06 (calls 24 and
+  26), and the B-03 pattern of refusing a new booking over one the caller disowned (calls 19,
+  20, 22, 28). They stay candidates in `findings.md` and `findings_overall.md` until a person
+  has heard them.
+- **Changed:**
+  - `eager_eot_threshold` back to 0.5 and `preemptive_tts` back off: neither did what it was
+    for.
+  - Preamble: "Write only the words you say into the phone. Your reading of the call, your
+    thoughts and your plans are never written or spoken." The same replay: 1 of 35 replies
+    narrated, against 15 of 30. A keyed test replays it six times and allows one slip.
+- **Next, not yet on a call:** two of this round's preamble lines collide with scenarios. The
+  "not yours" line makes the patient repeat its refusal for as long as the clinic repeats the
+  booking; saying it once and then taking the clinic's next step would end calls like 22 and
+  28 sooner. The demo date-of-birth line silenced scenario 09's wrong date of birth (call 21 at
+  1:07), so the mismatch it exists to test never came up; its persona has to say the rule does
+  not apply to it. And the bare "okay" came out in English on the Spanish call (26 at 1:06),
+  whose fallback to simple English did not fire either.
