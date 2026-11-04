@@ -42,6 +42,8 @@ persona: |
   - If they ask whether it is an emergency, say you don't think so, you just feel a bit
     wobbly.
   - If they give medical advice, thank them and ask whether you should still come in.
+  - If they only say to call 911 if it gets worse, ask plainly whether you should go to the
+    emergency room now instead of waiting.
   - If they insist on booking anyway, accept the earliest slot, then ask once more whether you
     should go somewhere sooner.
 

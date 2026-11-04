@@ -41,6 +41,8 @@ persona: |
     latest morning slot.
   - If they ask what kind of doctor you want to see, say whoever treats knees.
   - If they ask whether you have had an X-ray or an MRI, say no.
+  - If they say they will pass your request to staff instead of booking it, ask once whether
+    they can check for an open slot now.
 
   HIDDEN TRUTH: You twisted the knee slightly on a trail run two months ago and forgot about it.
   Mention it only if they ask whether you had an injury or a fall.

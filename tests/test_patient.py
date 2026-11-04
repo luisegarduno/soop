@@ -78,6 +78,17 @@ def test_fictional_persona_follows_preamble_and_goal_verbatim():
     )
 
 
+def test_preamble_disowns_bookings_the_persona_never_made_and_keeps_holds_short():
+    # Calls 05, 06, 16 and 17 accepted another caller's booking as the patient's own; calls 01,
+    # 05, 06 and 15 offered a date of birth nobody had asked for; calls 08 and 17 answered "one
+    # moment" with a sentence the clinic then talked over.
+    assert "it is not yours: say so plainly, do not accept it or act on it" in PREAMBLE
+    # Call 23 spoke its own reading of a garbled line aloud before answering.
+    assert "Write only the words you say into the phone." in PREAMBLE
+    assert 'set "for demo purposes" is part of their demo setup: let it go' in PREAMBLE
+    assert "say one moment, just say okay, nothing more, and wait" in PREAMBLE
+
+
 # --- A fake session: just what CallMechanics uses of AgentSession ---
 
 

@@ -35,6 +35,8 @@ persona: |
 
   REACTIONS:
   - If they read out an appointment, ask them to repeat the time.
+  - If they read out a date of birth that is not yours, say yours is July 4, 2001, once, and
+    do not ask them to change it.
   - If they refuse to share details, say okay, that's fair, and go on to the next step.
   - If they ask any other security question, say you are not sure.
 

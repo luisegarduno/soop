@@ -5,16 +5,32 @@ Skipped unless ANTHROPIC_API_KEY and the LiveKit credentials are available (envi
 which the 5.5 Claude models reject. `LIVEKIT_EVALS_VERBOSE=1` prints the conversation.
 """
 
+import asyncio
 import os
+import re
 
 import pytest
 from dotenv import dotenv_values, find_dotenv
-from livekit.agents import AgentSession, inference
+from livekit.agents import AgentSession, inference, llm
+from livekit.agents.beta import EndCallTool
 
 from soop import config, pipeline, scenarios
-from soop.patient import PatientAgent
+from soop.patient import END_INSTRUCTIONS, PatientAgent, render_instructions
 
 GREETING = "Thanks for calling Pivot Point Orthopedics, how can I help you today?"
+
+# Call 23's opening as the patient heard it: a garbled line, in four pieces. Before the preamble
+# said "Write only the words you say into the phone", about half the replies to it began by
+# describing the call ("The clinic agent's line is garbled, ... I should go along with that").
+GARBLED_OPENING = [
+    "This call may be recorded for quality and training purposes, but I cannot open",
+    "Thank you.",
+    "After the fourth glitch, would you like to create an emote patient profile?",
+    "just first and last name started.",
+]
+NARRATION = re.compile(
+    r"clinic agent|the agent's|garbled|per my persona|my instructions|I should go along", re.I
+)
 
 
 @pytest.fixture
@@ -53,3 +69,27 @@ async def test_patient_answers_the_greeting_like_a_caller(real_keys):
             )
         )
         result.expect.no_more_events()
+
+
+async def test_patient_answers_a_garbled_line_without_describing_it(real_keys):
+    settings = config.load_settings()
+    instructions = render_instructions(scenarios.load("barge-in"))
+    tool = EndCallTool(delete_room=True, end_instructions=END_INSTRUCTIONS)
+
+    async def reply(patient_llm: llm.LLM) -> str:
+        ctx = llm.ChatContext.empty()
+        ctx.add_message(role="system", content=instructions)
+        for line in GARBLED_OPENING:
+            ctx.add_message(role="user", content=line)
+        text = ""
+        async with patient_llm.chat(chat_ctx=ctx, tools=[tool]) as stream:
+            async for chunk in stream:
+                if chunk.delta and chunk.delta.content:
+                    text += chunk.delta.content
+        return text
+
+    async with pipeline.build_llm(settings) as patient_llm:
+        replies = await asyncio.gather(*(reply(patient_llm) for _ in range(6)))
+    narrated = [text for text in replies if NARRATION.search(text)]
+    # Measured with the fix: about 1 reply in 35 still slips; without it, about 1 in 2.
+    assert len(narrated) <= 1, narrated
