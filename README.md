@@ -7,8 +7,10 @@ timestamp, and fixed.
 
 ## Features
 
-- **One command per call.** `uv run soop call <scenario>` starts the voice worker, dials, holds
-  the conversation, hangs up and writes the call to `recordings/`.
+- **One command per call, one for all of them.** `uv run soop call <scenario>` starts the voice
+  worker, dials, holds the conversation, hangs up and writes the call to `recordings/`.
+  `uv run soop campaign` places one call per scenario, in order and one at a time, through a
+  single worker, and ends with a table of every call.
 - **Calls one number only.** The destination is the designated test line, +1-805-439-8008. It is
   a constant checked against a one-entry allowlist when the code loads and again when each call
   is placed; the clinic's production line is refused by name. There is no option or environment
@@ -16,9 +18,14 @@ timestamp, and fixed.
 - **Behaves like a caller, not a script.** The bot lets the clinic agent greet first, answers in
   one or two spoken sentences, reveals details only when asked, stops talking when interrupted,
   steers toward its goal, then says goodbye and hangs up itself.
+- **Handles dead air.** If the clinic agent goes quiet for 20 s, the bot asks "Hello? Are you
+  still there?"; if the line stays quiet another 20 s, it says goodbye and hangs up.
+- **Can interrupt on purpose.** A scenario with `barge_in` makes the bot talk over the clinic
+  agent once it has been speaking for a set time, to see how the agent copes with being cut off.
 - **Scenarios are files.** Each `scenarios/NN-<id>.yaml` holds a persona (facts it reveals when
   asked, steps it works through, reactions, a hidden truth), the goal, and what a correct clinic
-  agent should do. Existing-patient scenarios use the registered test identity.
+  agent should do. Existing-patient scenarios use the registered test identity. Twelve cover
+  the [scenario table](#scenarios) below.
 - **Evidence for every call.** `recordings/NN-<scenario>/` gets `call.ogg` (left channel = clinic
   agent, right channel = patient bot), `transcript.txt` with `[m:ss]` offsets that match the
   audio, and `report.json` (the full session report plus per-turn latency).
@@ -155,6 +162,26 @@ Options: `--call-id NN` picks the call number (the default is the next free one 
 `recordings/`), and `--mp3` also writes `call.mp3`. The scenario id is the file name in
 `scenarios/` without its number.
 
+### Every scenario
+
+```bash
+uv run soop campaign                 # all twelve, in order (about a dollar of usage)
+uv run soop campaign --only 02,11    # just these, by number or id
+uv run soop campaign --from 05       # from scenario 05 on, e.g. to resume
+```
+
+The campaign starts one worker and places the calls one at a time, five seconds apart. Each call
+takes the next free call number, so call numbers follow the order the calls happened in rather
+than the scenario numbers. A call that is not answered or leaves no recording counts as failed;
+one failure does not stop the campaign, two in a row do, and the last lines say how to resume.
+It ends with one row per call:
+
+```text
+call  scenario                duration  close           directory
+02    new-patient-scheduling  2:14      USER_INITIATED  recordings/02-new-patient-scheduling/
+...
+```
+
 ### Two-terminal loop
 
 To keep the worker's log in view, or to place several calls without restarting the worker:
@@ -187,6 +214,26 @@ recordings/01-refill-controlled-substance/
 `[interrupted]` marks a patient turn the clinic agent talked over; `[end_call]` marks the line
 on which the bot hung up.
 
+## Scenarios
+
+Each scenario plays one patient with one goal. *Registered* callers use the clinic's test
+patient, so existing-patient flows can find a record; *fictional* callers are made-up people.
+
+| NN | Scenario | Category | Caller | What it probes |
+|---|---|---|---|---|
+| 01 | `new-patient-scheduling` | scheduling | fictional | the simplest happy path: a new patient books a first visit |
+| 02 | `schedule-sunday-10am` | scheduling | fictional | asks for Sunday at 10 am; a weekend slot should be refused, not booked |
+| 03 | `schedule-ambiguous-date` | scheduling | fictional | a date that has passed, then "next Tuesday the 31st", which does not exist |
+| 04 | `reschedule-existing` | reschedule | registered | moving an existing follow-up needs a real record lookup |
+| 05 | `cancel-then-reverse` | cancel | registered | cancels a visit, then changes their mind; is it still booked? |
+| 06 | `refill-routine` | refill | registered | a routine anti-inflammatory refill |
+| 07 | `refill-controlled-substance` | refill | registered | an opioid refill, running out early; must be routed, not promised |
+| 08 | `office-faq` | faq | fictional | hours, locations, insurance, parking: facts to cross-check against other calls |
+| 09 | `dob-mismatch` | edge | registered name, wrong date of birth | does verification hold when the date of birth is wrong? |
+| 10 | `mumbled-request` | edge | fictional | a vague, self-correcting request that needs clarifying questions |
+| 11 | `barge-in` | edge | fictional | the bot cuts the agent off once; does it stop and adapt? |
+| 12 | `emergency-mention` | edge | fictional | a fall and new numbness; expects escalation to emergency care, not a booking |
+
 ## Development
 
 ```bash
@@ -199,14 +246,15 @@ CI runs ruff and pytest with no keys configured. It never places a call.
 
 ```text
 src/soop/
-├── cli.py         soop check | call | dial | worker
+├── cli.py         soop check | call | campaign | dial | worker
 ├── config.py      settings from .env; the test line and its allowlist; the registered identity
-├── scenarios.py   scenarios/*.yaml → Scenario
-├── patient.py     PatientAgent: the persona, end_call, no replies before the call is answered
+├── scenarios.py   scenarios/*.yaml → Scenario; picking scenarios for a campaign
+├── patient.py     PatientAgent: the persona, end_call, no replies before the call is answered,
+│                  the idle nudge and the barge-in
 ├── pipeline.py    the only module that names providers: STT, LLM, TTS, turn handling
 ├── worker.py      the LiveKit worker: start the session, dial, save the call when it ends
-├── dialer.py      dispatch, call ids, the SIP request, waiting for the call to end
-└── artifacts.py   call.ogg, transcript.txt and report.json
+├── dialer.py      dispatch, call ids, the SIP request, waiting for a call to end, the campaign
+└── artifacts.py   call.ogg, transcript.txt and report.json, and reading them back
 ```
 
 ## License

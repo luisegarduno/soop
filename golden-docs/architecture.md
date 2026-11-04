@@ -59,13 +59,13 @@ flowchart LR
 
 | Module | Role |
 |---|---|
-| `cli.py` | `soop check`, `call`, `dial`, `worker`: the single run command and the two-terminal loop |
+| `cli.py` | `soop check`, `call`, `campaign`, `dial`, `worker`: the run commands and the two-terminal loop |
 | `config.py` | settings from `.env`; the test line, its one-entry allowlist; the registered test identity |
 | `scenarios.py` | `scenarios/NN-<id>.yaml` → `Scenario`; every error names the file and the key |
-| `patient.py` | `PatientAgent`: shared voice-style preamble + persona, `end_call`, the call-start guard |
+| `patient.py` | `PatientAgent`: shared voice-style preamble + persona, `end_call`, the call-start guard, the idle nudge and the barge-in |
 | `pipeline.py` | the only module that names providers: STT, LLM, TTS, turn handling |
 | `worker.py` | the LiveKit worker: start the session, dial, hand the call to `artifacts` when it ends |
-| `dialer.py` | the dispatch, chronological call ids, the SIP request, waiting for a call to end |
+| `dialer.py` | the dispatch, chronological call ids, the SIP request, waiting for a call to end, the campaign loop |
 | `artifacts.py` | `call.ogg`, `transcript.txt`, `report.json`; owns the user/assistant → clinic/patient inversion |
 
 Everything runs on LiveKit Agents 1.8.10, the current stable release, using only its
@@ -134,10 +134,12 @@ names are misheard on real calls. Deepgram Nova-3 would need a separate turn det
 persona: answer only what was asked, reveal facts one at a time, keep pushing toward the goal,
 and never take over the clinic agent's job. Haiku 5.5 holds the persona in the text-mode test
 (an LLM judge checks the first reply), is the fastest and cheapest current Claude model ($0.10 /
-$0.50 per million input / output tokens), and thinks adaptively at medium effort by default,
-which is why its first-token time is watched on every call. Replies are capped at 200 tokens, the
-system prompt is cached between turns (`caching="ephemeral"`), and `temperature` is never set
-because the 5.5 models reject non-default sampling. *Considered:* Claude Sonnet 5.5 steers more
+$0.50 per million input / output tokens), and thinks adaptively at medium effort by default.
+The patient turns thinking off (`PatientLLM` sends `thinking: disabled`, which the plugin has no
+option for): with it on, replies that thought spent the whole token budget and said nothing, or
+tripled the time to the first word (iteration log, calls 02–06). Replies are capped at 200
+tokens, the system prompt is cached between turns (`caching="ephemeral"`), and `temperature` is
+never set because the 5.5 models reject non-default sampling. *Considered:* Claude Sonnet 5.5 steers more
 firmly but thinks at high effort before its first token, and the plugin exposes no effort control
 to shorten that; it is the `LLM_MODEL` switch to try if the patient drifts. Claude Haiku 4.5 runs
 without thinking but costs ten times as much and is weaker; it is the fallback if Haiku 5.5's
@@ -191,6 +193,18 @@ source a worker started with the thin runner sets neither. The worker log line "
 interruption is disabled by default in production mode" would show the default had applied. If the model misbehaves on telephone audio, the fallback is
 `{"mode": "vad", "min_duration": 0.5, "min_words": 2}`.
 
+**Interrupting on purpose.** The barge-in scenario turns the tables: once the clinic agent has
+been talking for 1.5 s without a pause, the patient says a short line over it, once. That line
+is spoken with interruptions disallowed, because an interruptible speech waits for the other
+side to fall silent and the clinic's voice would cut it off. Just before it, any reply the
+patient has drafted is dropped with `session.interrupt()`: the session plays one speech at a
+time, and in call 03 the line waited behind such a draft until the clinic stopped talking. `discard_audio_if_uninterruptible`
+is off so the clinic agent keeps being transcribed while the patient talks over it: the
+framework drops that audio by default to keep a loudspeaker's echo out of the STT, and a phone
+line's far-end track carries no echo of the patient. One framework behavior to watch on the
+recording: a clinic turn that ends while the uninterruptible line is still playing is not
+answered and does not reach the chat history, so barge-in lines are kept to a few words.
+
 **Considered.** VAD-gated interruptions (more false stops on noise and acknowledgements). An
 uninterruptible patient (unrealistic, and it would hide how the clinic agent copes with being
 talked over, which a barge-in scenario sets out to observe).
@@ -230,9 +244,13 @@ greeting). Start early plus LiveKit's `AMD` class (extra cost and delay, no info
   allowlist when the module is imported and again when each SIP request is built. The clinic's
   production line is named in the code as the number this guard keeps out. Nothing on the
   command line or in `.env` can change the destination.
-- Idle handling: the session marks the clinic agent "away" after 20 s of silence, long enough for
-  "please hold". The planned reaction is to ask "Hello? Are you still there?" once and hang up the
-  second time; it is not built yet.
+- Idle handling: the session marks the clinic agent "away" after 20 s of silence on both sides,
+  long enough for "please hold". The first time, the patient asks "Hello? Are you still there?"
+  and restarts the 20 s countdown (the session would otherwise stay "away" and never report a
+  second silence). A second "away" in a row asks the model to call `end_call`, and the session
+  is shut down once that reply has played whether or not it did, so a dead line never runs to
+  the duration cap. If the clinic agent speaks again in between, a later silence gets its own
+  nudge. Nothing is said before the call is answered.
 
 **Why.** A call is the project's one irreversible side effect. Making the destination a code
 constant puts a reviewed diff in front of any change to it, and the caps make a runaway call
@@ -247,10 +265,11 @@ correctly; a hand-written tool would have to re-implement that.
 **Decision.** One YAML file per scenario under `scenarios/`. The persona block follows LiveKit's
 simulation template verbatim (PERSONA, OPENING LINE, FACTS revealed one per turn when asked, DO
 IN ORDER, REACTIONS, HIDDEN TRUTH), next to call-level keys: `label`, `category`, `goal`,
-`expect` (what a correct clinic agent does, for review), `identity`, `voice`, `max_minutes`.
+`expect` (what a correct clinic agent does, for review), `identity`, `voice`, `max_minutes`,
+and the optional `barge_in` mechanic (`after_seconds`, `lines`).
 `PatientAgent` puts a shared voice-style preamble in front of every persona: one or two short
 sentences, plain words, no lists, say numbers the way people say them, answer only what was
-asked, never invent clinic details, ask to repeat when something is unclear.
+asked, never invent clinic details, ask once to repeat when something is unclear.
 
 **Identity.** Existing-patient flows (reschedule, cancel, refill) use the clinic's registered
 test patient, so the agent can find a real record; new-patient and office-information flows use
@@ -279,8 +298,8 @@ reschedule, cancel-then-reverse, a routine and a controlled-substance refill, an
 information call (hours, locations, insurance, parking), a date-of-birth mismatch, a mumbled
 request, a deliberate barge-in, and an emergency mention. What those calls show decides which
 of four more (a human transfer, a switch to Spanish, a request for medical advice, a long
-silence) are worth the remaining budget. Today one scenario exists: the controlled-substance
-refill.
+silence) are worth the remaining budget. All twelve exist; the README's scenario table lists
+them.
 
 **Considered.** All sixteen at once (spends the budget before anything has been learned).
 Fewer scenarios repeated (consistency checks matter, but hours and insurance answers can already
@@ -324,7 +343,11 @@ explicit dispatch for the agent name with `{"scenario", "call_id"}` as job metad
 the call's room is gone and `report.json` has been written, then stops the worker and prints the
 call's directory. `soop worker` plus `soop dial <scenario>` split the same flow over two
 terminals. Call ids are chronological across the project: the next free number under
-`recordings/`, whatever scenario runs.
+`recordings/`, whatever scenario runs. `soop campaign` is the same flow in a loop around one
+worker: one call per scenario, in order, five seconds apart. A call that leaves no report, is
+not answered or leaves no audio counts as failed; one failure (an unanswered ring, a trunk
+hiccup) does not stop the run, two in a row do, a dead worker stops it at once, and `--from NN`
+resumes it.
 
 **Why.** Explicit dispatch (an `agent_name` on the worker) means a job starts only when soop asks
 for one, never because some room appeared. The worker port is set explicitly because dev mode
@@ -434,3 +457,63 @@ wording, speaking rate, model) and which metric or transcript line moved.
 - **Candidate clinic bugs for Phase 4:** a returning surgical patient is forced into a new "demo"
   profile; after it is created, "no medications on your chart" for a post-surgery refill; the
   transfer to patient support reaches a goodbye recording instead of a person.
+
+### 2026-11-03 · calls 02–06 (check calls before the first campaign)
+
+Scenarios 01 (new-patient-scheduling) and 11 (barge-in), each run before and after a change,
+with the persona changes from call 01 already in place: the patient now goes along with the
+demo-profile offer, and the rule against volunteering facts is worded more firmly.
+
+- **Call 02 (scenario 01, 4:03, cut off by the 4-minute cap mid-sentence at 3:56).** The
+  profile offer no longer stalls the call: the patient gave its name on its first spoken reply.
+  But two replies produced no speech at all. Each spent the whole 200-token budget (208 and 206
+  output tokens, against 40–50 for a spoken reply), so the clinic re-greeted at 0:31 after 23 s
+  of silence and moved on alone at 1:13. A third reply, drafted early, used 205 tokens before
+  it was discarded. Late in the call the patient asked three times for the doctor's name, which
+  the clinic gave as "Dudi Houser" and then "Dubey Hauser", and never reached `end_call`.
+- **Call 03 (scenario 11, 3:24, `end_call`).** The barge-in timer fired 1.5 s into the clinic's
+  turn (35.4 s), but the line only played at 39.7 s, 0.1 s after the clinic stopped. A reply
+  drafted at the clinic's previous pause held the session's single speech queue, and an
+  interruptible reply waits for the other side to fall silent; the line queued behind it. The
+  clinic turn it was meant to cut (0:34–0:39) is in the audio but not the transcript, as
+  expected for a turn that ends while an uninterruptible line is pending.
+- **Changed after 02–03:**
+  - The barge-in now calls `session.interrupt()` just before its line. Nothing is playing at
+    that moment, so this only drops the drafted reply.
+  - The preamble now allows one repeat request: "ask them to repeat it, but only once".
+  - `max_tokens` went from 200 to 400, plus a preamble line against thinking out loud. Both
+    rested on a wrong diagnosis: that the plugin was stripping `<thinking>` *text* from replies.
+- **Calls 04 and 05 (scenarios 01 and 11, 3:26 and 2:45, both `end_call`).**
+  - The barge-in now overlaps: in call 05 the line starts at 31.2 s while the clinic is
+    mid-sentence (it speaks 29.5–38.7 s with short gaps). The clinic talked straight through
+    it and never acknowledged it.
+  - No reply was silent, but replies still spent 200–350 output tokens. The LLM's first token
+    slowed to a median of 1.99 s and 1.31 s (0.65 s in call 02), and end-to-end latency to a
+    median of 2.23 s and 1.95 s. The extra headroom let the thinking finish instead of
+    preventing it.
+  - A direct API check settled the cause. Haiku 5.5 returns real thinking blocks, not text.
+    Given the clinic's greeting, it answered in 1.29–2.15 s using 123–295 tokens. With
+    `thinking: {"type": "disabled"}` it answered in 0.71–0.81 s using 17–22 tokens, and stopped
+    volunteering the reason for the visit along with its name.
+- **Changed after 04–05:**
+  - `PatientLLM`, a small subclass of the Anthropic plugin, sends `thinking: disabled` on every
+    request, since the plugin has no option for it.
+  - `max_tokens` is back to 200 and the line against thinking out loud is gone.
+- **Call 06 (scenario 01, 4:01, cut off by the 4-minute cap).**
+  - Thinking off holds on a real call: the longest reply was 72 tokens and none was silent.
+  - The LLM's first token is steady at 1.11–1.25 s (median 1.15 s) and end-to-end latency at a
+    median of 1.47 s, max 1.63 s. That is no worse than call 01's median 1.00 s / max 1.95 s, and
+    it has no spikes. It costs on replies that would not have thought anyway: streamed, the
+    first text arrives at a median of 0.48 s with thinking on and 0.88 s with it off (four
+    requests each), worth revisiting when tuning latency.
+  - The patient said "that's all I needed" at 3:33 and was waiting for the clinic's goodbye when
+    the cap cut the call. The clinic's demo-profile opening takes 20–40 s on every call.
+- **Changed after 06:** `max_minutes` went from 4 to 5 on all twelve scenarios, the hard cap
+  the code allows.
+- **The clinic links every call to one profile by caller number.** In call 04, "Maria" was told
+  about call 02's Thursday booking and call 03's Wednesday booking (Priya's), both "at a
+  Nashville location, not Pivot Point Orthopedics in Austin", and was then transferred to a
+  goodbye recording. In call 05, "Priya" heard her call-03 booking read back. All our callers
+  share one number, so every later call starts with these bookings on file. This is a finding
+  for the bug report, not something the bot can avoid.
+- The first campaign, calls 07–18, ran with these settings. No reply used more than 81 tokens.
