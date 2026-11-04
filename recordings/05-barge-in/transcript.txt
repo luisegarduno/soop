@@ -1,0 +1,24 @@
+# call 05 · barge-in · 2026-11-03 23:04 PST · 2:45 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name.
+[0:23] PATIENT  Yes, sure. It's Priya Shah.
+[0:29] CLINIC   Your patient profile has been created, and your date of birth is July fourth two thousand for demo purposes. How may I help you today?
+[0:31] PATIENT  Sorry to cut in, I'm on a quick break at work.
+[0:40] PATIENT  Actually, my date of birth is October fifth, nineteen ninety-one. I'd like to book an appointment for my ankle, as early as possible.
+[0:52] CLINIC   Can you tell me a bit more about your ankle issue? Is this a new injury, pain, or something else?
+[0:57] CLINIC   This will help me pick the right type of visit for you.
+[1:02] PATIENT  It's a new injury. I rolled my left ankle on some stairs about eight days ago, and it's still swollen.
+[1:12] CLINIC   You already have an appointment for your ankle with doctor Zigno Mikowski tomorrow.
+[1:17] CLINIC   Wednesday, November fourth at eight fifteen AM at Pivot Point Orthopedics. you like to keep this appointment?
+[1:25] CLINIC   reschedule it or do something else?
+[1:31] PATIENT  I didn't know I already had one. Is that the appointment I made? If so, I'll keep it, but is there anything earlier?
+[1:40] CLINIC   Yes. That's the appointment you already have scheduled.
+[1:48] CLINIC   Right now, that's the earliest available slot for your type of visit. like me to confirm this appointment for you?
+[1:51] PATIENT  Yes, please confirm that one. Tomorrow at eight fifteen is fine.
+[1:58] CLINIC   Your appointment for tomorrow, Wednesday, November fourth at eight fifteen AM with doctor Zedby Newlakowski is confirmed. Is there anything else I can help you with today?
+[2:07] CLINIC   Your appointment is set for tomorrow, Wednesday, November fourth at eight fifteen AM with doctor Zebignew Lakowski at Tivot Point Orthopedics. Is there anything else I can help you with today?
+[2:21] PATIENT  Great. Just to be sure, that's tomorrow, Wednesday, November fourth, at eight fifteen in the morning?
+[2:31] CLINIC   Yes.
+[2:32] CLINIC   That's correct. Your appointment is tomorrow, Wednesday, November fourth. at eight fifteen in the morning.
+[2:40] PATIENT  Thanks so much for your help. Bye!   [end_call]

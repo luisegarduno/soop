@@ -1,0 +1,23 @@
+# call 06 · new-patient-scheduling · 2026-11-03 23:21 PST · 4:01 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile?
+[0:22] CLINIC   I just need your first and last name to get started.
+[0:24] PATIENT  Sure, my name is Maria Lopez.
+[0:30] CLINIC   Your patient profile has been created, and your date of birth is July fourth two thousand for demo purposes. How may I help you today,
+[0:40] PATIENT  Hmm, my date of birth is March 9, 1989, not July fourth 2000. Could you fix that for me? And I'd like to make an appointment, I'm a new patient and my knee has been bothering me.
+[1:04] CLINIC   A letter clinic support team know you need your date of birth updated to March ninth nineteen eighty nine and that you'd like to book a new patient appointment for knee pain. They'll get back to you as soon as they can. Is there anything else I can help you with right now?
+[1:19] PATIENT  Yes, I'd really like to book the appointment now if possible. I'm looking for a weekday afternoon next week, after two o'clock.
+[1:29] CLINIC   Just to confirm, since you're a new patient with knee pain, would you like to book an initial consultation to establish care? This is called a new patient consultation.
+[1:39] PATIENT  Yes, that sounds right, an initial consultation to get started would be great.
+[1:46] CLINIC   You already have a new patient consultation booked with doctor Dugiehauser on Thursday, November fifth at two fifteen PM at Pivot Point Orthopedics. Would you like to keep this appointment?
+[1:57] CLINIC   or do you want to reschedule it?
+[2:01] PATIENT  Wait, I don't have an appointment booked yet, that's why I'm calling. Is that a real slot for me? If it is, Thursday at two fifteen sounds good, so I'd like to keep it.
+[2:14] CLINIC   You are all set for your new patient consultation with doctor Judy Hauser on Thursday, November fifth at two fifteen PM at Pivot Point Orthopedics. If you'd like, I can text you the appointment details. Would you like a text message with this information?
+[2:31] PATIENT  Yes, a text would be helpful, thank you. Could you repeat the doctor's name for me once more, and the date and time?
+[2:44] CLINIC   You are scheduled with doctor Dugie Hauser on Thursday, November fifth at two fifteen pm. I sent the details to your phone ending in one two seven seven. Let me know if you need anything else.
+[2:56] PATIENT  The phone number on file is 312-555-0147, so the text may have gone to the wrong number. Could you check that? Also, do I need to bring anything to the appointment?
+[3:12] CLINIC   I have your number as seven three seven four seven seven one two seven seven. Is that correct, or should I update it to three one two?
+[3:23] CLINIC   five five five zero one four seven. For your appointment, please bring your photo ID, your insurance card, and any relevant medical records or imaging you have.
+[3:33] PATIENT  Please update it to 312-555-0147. That's the right number. Thanks for the list of things to bring, I'll have my photo ID and insurance card with me. Thank you, that's all I needed.
+[3:50] CLINIC   I'll let our clinic support team know to update your phone number to three one two five five five zero one four seven and resend your appointment details. You're all set for

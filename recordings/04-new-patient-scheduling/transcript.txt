@@ -1,0 +1,24 @@
+# call 04 · new-patient-scheduling · 2026-11-03 23:01 PST · 3:26 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:25] PATIENT  Sure, it's Maria Lopez. I'd also like to make an appointment for my knee, since I'm a new patient.
+[0:35] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for demo purposes.
+[0:41] CLINIC   How can I help you today?
+[0:44] PATIENT  Hmm, my date of birth isn't July fourth, two thousand. It's March ninth, nineteen eighty-nine. Could you fix that, please? I'd really like to get booked for my knee.
+[0:57] CLINIC   Do you have a specific provider you'd like to see?
+[1:01] CLINIC   Were you open to the first available for your new patient knee appointment?
+[1:07] PATIENT  No, I don't have a specific doctor in mind. Whoever treats knees is fine. I'm open to the first available, as long as it's a weekday afternoon after two o'clock next week.
+[1:20] CLINIC   Let me check for weekday afternoon openings after two o'clock next week for your new patient knee appointment. One moment.
+[1:27] CLINIC   You already have a new patient appointment booked for your knee on Thursday, November fifth at two fifteen PM with Dugie Hauser at Pivot Point Orthopedics. Would you like to keep this appointment
+[1:39] CLINIC   or do you need to make any changes?
+[1:42] CLINIC   You already have a new patient appointment booked with doctor Doobie Hauser on Thursday, November fifth at two fifteen PM at Pivot Point Orthopedics. Would you like to keep this appointment, reschedule it, or cancel it?
+[1:56] PATIENT  I didn't book that. I've never been to your clinic, so I don't think that appointment is mine. Could you check whether it's under my name and date of birth, March ninth, nineteen eighty-nine? If it isn't mine, I'd still like to book a new appointment for my knee next week.
+[2:15] CLINIC   I see two appointments under your name, one on Wednesday, November fourth at eight fifteen AM with doctor z Bigniew Locowski and another on Thursday, November fifth at two fifteen PM with doctor Dubey Hauser. Both are at a Nashville location, not Pivot Point Orthopedics in Austin. Would you like me to help clear these up?
+[2:41] CLINIC   or should I move forward with booking a new appointment at Pivot Point Orthopaedics in Austin for your knee?
+[2:44] PATIENT  I've never booked anything with you or in Nashville, so those don't sound like mine. Please go ahead and book the new appointment at Pivot Point for my knee, on a weekday afternoon after two next week.
+[3:00] CLINIC   There's a mix up with your records. So I can't look a new appointment right now. I'll connect you to our patient support team to get this sorted out and help you schedule your knee appointment.
+[3:10] CLINIC   Please stay on the line.
+[3:11] CLINIC   transferring you now. Thank you.
+[3:15] CLINIC   Hello. You've reached the Pretty Good AI test line. Goodbye.
+[3:22] PATIENT  Thank you, goodbye.   [end_call]
