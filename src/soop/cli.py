@@ -30,6 +30,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import aiohttp
 from livekit import api
 
 from . import artifacts, config, dialer, latency, scenarios
@@ -304,7 +305,9 @@ async def _place_call(
     print(f"call {spec.call_id} · {scenario.id} · dialing {config.TEST_LINE}", flush=True)
     try:
         await _dispatch_and_wait(settings, scenario, spec, out_dir, guard)
-    except (api.ServerError, OSError) as e:  # OSError: the network, including timeouts
+    except (api.ServerError, OSError, aiohttp.ClientError) as e:
+        # OSError: the network, timeouts included. aiohttp.ClientError: what LiveKit's client
+        # re-raises as aiohttp's own, some of which are not OSErrors (ServerDisconnectedError).
         raise DialerError(f"request to LiveKit failed: {e}") from e
     return artifacts.read_call(out_dir, spec)
 
@@ -334,21 +337,23 @@ async def _dispatch_and_wait(
         report = out_dir / artifacts.REPORT
         await dialer.create_dispatch(lkapi, settings.agent_name, spec)
         try:
-            await dialer.wait_for_room_to_close(
-                lkapi,
-                spec.room,
-                dialer.call_timeout_s(scenario.max_minutes),
-                guard=guard,
-                finished=report.exists,  # the job is over, even if it crashed and left the room
-            )
-        except dialer.CallOverrun:
-            print("the call outlived its time limit; hanging up", file=sys.stderr)
+            try:
+                await dialer.wait_for_room_to_close(
+                    lkapi,
+                    spec.room,
+                    dialer.call_timeout_s(scenario.max_minutes),
+                    guard=guard,
+                    finished=report.exists,  # the job is over, even if it crashed and left the room
+                )
+            except dialer.CallOverrun:
+                # Deleting the room is what ends the job, so hang up before waiting for its report.
+                print("the call outlived its time limit; hanging up", file=sys.stderr)
+                await _hang_up(lkapi, spec.room)
+            await dialer.wait_for_file(report, ARTIFACTS_TIMEOUT_S, guard=guard)
+        finally:
+            # Every way out, Ctrl+C, a dead worker and a missing report included: never leave a
+            # call running. A no-op when the job or the overrun branch already deleted the room.
             await _hang_up(lkapi, spec.room)
-        except BaseException:  # Ctrl+C, a dead worker: never leave a call running
-            await _hang_up(lkapi, spec.room)
-            raise
-        await dialer.wait_for_file(report, ARTIFACTS_TIMEOUT_S, guard=guard)
-        await _hang_up(lkapi, spec.room)  # no-op when the job already deleted it
 
 
 async def _hang_up(lkapi: api.LiveKitAPI, room: str) -> None:

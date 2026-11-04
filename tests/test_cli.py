@@ -1,8 +1,14 @@
-"""`soop check`'s voice line, with Inworld's voice list faked, so nothing reaches the network."""
+"""`soop check`'s voice line, with Inworld's voice list faked, and placing a call, with LiveKit
+faked, so nothing reaches the network."""
 
+import asyncio
+
+import aiohttp
 import pytest
+from livekit import api
 
-from soop import cli, config, pipeline, scenarios
+from soop import cli, config, dialer, pipeline, scenarios
+from soop.dialer import CallSpec, DialerError
 
 ENV = {
     "LIVEKIT_URL": "wss://example.livekit.cloud",
@@ -74,3 +80,76 @@ def test_check_skips_voices_for_cartesia(env, capsys):
     env.setattr(pipeline, "inworld_voices", account_with({}))
     assert cli.check() == 0
     assert voice_lines(capsys.readouterr().out) == []
+
+
+# --- Placing a call ---
+
+SETTINGS = config.Settings(
+    livekit_url="wss://example.livekit.cloud",
+    livekit_api_key="key",
+    livekit_api_secret="secret",
+    sip_outbound_trunk_id="ST_test",
+)
+SCENARIO = scenarios.load("refill-controlled-substance")
+SPEC = CallSpec(SCENARIO.id, "99")
+
+
+class FakeLiveKitAPI:
+    """Stands in for api.LiveKitAPI; the faked dialer functions never look inside it."""
+
+    def __init__(self, *args):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc_info):
+        return False
+
+
+@pytest.fixture
+def livekit(monkeypatch):
+    """A call that is dispatched and ends; returns the rooms deleted to hang up."""
+    hung_up = []
+
+    async def nothing(*args, **kwargs):
+        return None
+
+    async def hang_up(lkapi, room):
+        hung_up.append(room)
+
+    monkeypatch.setattr(api, "LiveKitAPI", FakeLiveKitAPI)
+    monkeypatch.setattr(dialer, "create_dispatch", nothing)
+    monkeypatch.setattr(dialer, "wait_for_room_to_close", nothing)
+    monkeypatch.setattr(dialer, "wait_for_file", nothing)
+    monkeypatch.setattr(dialer, "hang_up", hang_up)
+    return hung_up
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        DialerError("no report.json within 120 s"),
+        dialer.WorkerExited("the worker exited with code 1"),
+        asyncio.CancelledError(),  # Ctrl+C
+    ],
+)
+async def test_the_call_is_hung_up_when_its_report_never_comes(
+    livekit, monkeypatch, tmp_path, error
+):
+    async def no_report(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(dialer, "wait_for_file", no_report)
+    with pytest.raises(type(error)):
+        await cli._dispatch_and_wait(SETTINGS, SCENARIO, SPEC, tmp_path, None)
+    assert livekit == [SPEC.room]
+
+
+async def test_a_dropped_connection_to_livekit_is_one_failed_call(monkeypatch):
+    async def disconnected(*args):
+        raise aiohttp.ServerDisconnectedError()  # an aiohttp.ClientError, not an OSError
+
+    monkeypatch.setattr(cli, "_dispatch_and_wait", disconnected)
+    with pytest.raises(DialerError, match="request to LiveKit failed: Server disconnected"):
+        await cli._place_call(SETTINGS, SCENARIO, SPEC, None)
