@@ -23,7 +23,7 @@ from typing import Any
 from livekit.agents import JobContext
 
 from . import config, scenarios
-from .dialer import CallSpec
+from .dialer import CallResult, CallSpec
 from .scenarios import Scenario
 
 logger = logging.getLogger("soop.artifacts")
@@ -119,6 +119,31 @@ def write_call(out_dir: Path, report: dict[str, Any], audio: Path | None) -> Non
     partial = out_dir / f"{REPORT}.partial"
     partial.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
     partial.replace(out_dir / REPORT)
+
+
+def read_call(out_dir: Path, call: CallSpec) -> CallResult:
+    """Read a finished call back from its directory. It failed unless the directory holds a
+    report of an answered call and a non-empty call.ogg."""
+    try:
+        report = json.loads((out_dir / REPORT).read_text(encoding="utf-8"))
+        summary = report["call"]
+    except FileNotFoundError:
+        return CallResult(call, out_dir, error=f"the call left no {REPORT} in {out_dir}/")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return CallResult(call, out_dir, error=f"unreadable {out_dir / REPORT}: {e}")
+
+    audio = out_dir / CALL_AUDIO
+    error = summary.get("dial_error")
+    if error is None and not (summary.get("audio") and audio.is_file() and audio.stat().st_size):
+        error = "the call left no audio; see the worker log"
+    return CallResult(
+        call,
+        out_dir,
+        duration_s=summary.get("duration_s"),
+        close_reason=summary.get("close_reason"),
+        turns=report.get("latency", {}).get("turns"),
+        error=error,
+    )
 
 
 def to_mp3(ogg: Path) -> Path:

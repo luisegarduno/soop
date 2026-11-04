@@ -1,8 +1,10 @@
-"""Placing a call: the dispatch that starts a job, the SIP request the job sends, and the waits.
+"""Placing calls: the dispatch that starts a job, the SIP request the job sends, the waits, and
+the campaign that places one call per scenario.
 
-`soop call` and `soop dial` run on the caller's side of LiveKit: they create an explicit dispatch
-for the worker's agent name and then watch the room until the call is over. The job, inside the
-worker, builds the SIP request with `sip_request()`, which can only ever address the test line.
+`soop call`, `soop dial` and `soop campaign` run on the caller's side of LiveKit: they create an
+explicit dispatch for the worker's agent name and then watch the room until the call is over.
+The job, inside the worker, builds the SIP request with `sip_request()`, which can only ever
+address the test line.
 """
 
 from __future__ import annotations
@@ -11,19 +13,22 @@ import asyncio
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from livekit import api
 
 from . import config
+from .scenarios import Scenario
 
 CALLEE_IDENTITY = "callee"  # the SIP participant (the clinic's phone agent) in the call's room
 RINGING_TIMEOUT_S = 30  # give up on a line that does not answer
 DIAL_TIMEOUT_S = 45  # the CreateSIPParticipant request outlasts the ringing window
 ROOM_APPEAR_GRACE_S = 15.0  # a room not listed yet is still being created, not already gone
 POLL_INTERVAL_S = 2.0
+CAMPAIGN_PAUSE_S = 5.0  # between one call's end and the next dial
+CAMPAIGN_MAX_FAILURES_IN_A_ROW = 2  # one failure (an unanswered ring) does not stop a campaign
 
 _CALL_ID = re.compile(r"[0-9]{2,}")
 _CALL_DIR = re.compile(r"(?P<call_id>[0-9]{2,})-[a-z0-9-]+")
@@ -35,6 +40,10 @@ class DialerError(RuntimeError):
 
 class CallOverrun(DialerError):
     """The call's room is still open after the time the call was allowed."""
+
+
+class WorkerExited(DialerError):
+    """The worker process died: no further call can be placed through it."""
 
 
 @dataclass(frozen=True)
@@ -68,6 +77,22 @@ class CallSpec:
             return cls(scenario=str(data["scenario"]), call_id=str(data["call_id"]))
         except (ValueError, KeyError, TypeError) as e:
             raise ValueError(f"job metadata is not a soop call: {metadata!r}") from e
+
+
+@dataclass(frozen=True)
+class CallResult:
+    """How a placed call went, as read back from its directory under recordings/."""
+
+    call: CallSpec
+    out_dir: Path
+    duration_s: float | None = None
+    close_reason: str | None = None
+    turns: int | None = None  # patient replies
+    error: str | None = None  # why the call failed: no artifacts, not answered, no audio
+
+    @property
+    def ok(self) -> bool:
+        return self.error is None
 
 
 def next_call_id(recordings_dir: Path) -> str:
@@ -195,3 +220,44 @@ async def wait_for_file(
         if time.monotonic() > deadline:
             raise DialerError(f"{path} did not appear within {timeout:.0f} s")
         await asyncio.sleep(0.5)
+
+
+# --- The campaign ---
+
+PlaceCall = Callable[[Scenario, CallSpec], Awaitable[CallResult]]
+
+
+async def run_campaign(
+    planned: Sequence[Scenario],
+    place: PlaceCall,
+    recordings_dir: Path,
+    *,
+    pause_s: float = CAMPAIGN_PAUSE_S,
+    on_result: Callable[[CallResult], None] | None = None,
+) -> list[CallResult]:
+    """Place one call per scenario, in order and one at a time, through `place`.
+
+    Each call takes the next free call id, so ids stay chronological. A call that raises
+    `DialerError` or leaves no complete artifacts counts as failed; the campaign stops after
+    `CAMPAIGN_MAX_FAILURES_IN_A_ROW` failures in a row and returns the calls placed so far.
+    `WorkerExited` (and Ctrl+C) end it at once, since no later call could go through.
+    """
+    results: list[CallResult] = []
+    failures_in_a_row = 0
+    for scenario in planned:
+        if results:
+            await asyncio.sleep(pause_s)
+        call = CallSpec(scenario.id, next_call_id(recordings_dir))
+        try:
+            result = await place(scenario, call)
+        except WorkerExited:
+            raise
+        except DialerError as e:
+            result = CallResult(call, recordings_dir / call.dir_name, error=str(e))
+        results.append(result)
+        if on_result is not None:
+            on_result(result)
+        failures_in_a_row = 0 if result.ok else failures_in_a_row + 1
+        if failures_in_a_row >= CAMPAIGN_MAX_FAILURES_IN_A_ROW:
+            break
+    return results

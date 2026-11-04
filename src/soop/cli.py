@@ -2,6 +2,7 @@
 
 soop check                                   keys, scenarios and the dial allowlist
 soop call <scenario> [--call-id NN] [--mp3]  one call end to end: worker, dial, artifacts
+soop campaign [--only 02,11] [--from 05]     every scenario in order, one call at a time
 soop worker                                  the worker in the foreground, for ...
 soop dial <scenario> [--call-id NN] [--mp3]  ... one call through it from a second terminal
 """
@@ -10,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import os
 import shutil
 import signal
@@ -18,13 +18,14 @@ import subprocess
 import sys
 import time
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from livekit import api
 
 from . import artifacts, config, dialer, scenarios
-from .dialer import CallSpec, DialerError
+from .dialer import CallResult, CallSpec, DialerError
 from .scenarios import Scenario, ScenarioError
 
 WORKER_FILE = Path(__file__).with_name("worker.py")
@@ -53,6 +54,22 @@ def main(argv: list[str] | None = None) -> int:
             help="call number (default: the next free one under recordings/)",
         )
         sub.add_argument("--mp3", action="store_true", help="also write call.mp3 (needs ffmpeg)")
+    sub = commands.add_parser(
+        "campaign", help="place one call per scenario, in order, through one worker"
+    )
+    sub.add_argument(
+        "--only",
+        type=_scenario_names,
+        default=[],
+        metavar="NN,NN",
+        help="run only these scenarios (numbers such as 02 or ids), still in order",
+    )
+    sub.add_argument(
+        "--from",
+        dest="start",
+        metavar="NN",
+        help="start at this scenario (a number or an id), e.g. to resume a stopped campaign",
+    )
     commands.add_parser("worker", help="run the worker in the foreground, for `soop dial`")
 
     args = parser.parse_args(argv)
@@ -62,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
         return call(
             args.scenario, call_id=args.call_id, mp3=args.mp3, spawn_worker=args.command == "call"
         )
+    if args.command == "campaign":
+        return campaign(only=args.only, start=args.start)
     if args.command == "worker":
         return worker()
     parser.error(f"unknown command {args.command!r}")
@@ -72,6 +91,13 @@ def _call_id(value: str) -> str:
     if not value.isdigit():
         raise argparse.ArgumentTypeError(f"expected a number such as 07, got {value!r}")
     return f"{int(value):02d}"
+
+
+def _scenario_names(value: str) -> list[str]:
+    names = [name.strip() for name in value.split(",") if name.strip()]
+    if not names:
+        raise argparse.ArgumentTypeError("expected scenario numbers or ids, such as 02,11")
+    return names
 
 
 # --- soop check ---
@@ -170,29 +196,28 @@ def call(scenario_id: str, *, call_id: str | None, mp3: bool, spawn_worker: bool
 
     port = settings.worker_port
     try:
-        if not spawn_worker:
+        if spawn_worker:
+            with _spawned_worker(port) as guard:
+                result = asyncio.run(_place_call(settings, scenario, spec, guard))
+        else:
             if not _worker_ready(port):
                 raise DialerError(f"no worker on port {port}; start one with `soop worker`")
-            return _place_call(settings, scenario, spec, mp3=mp3, guard=None)
-
-        if _worker_ready(port):
-            raise DialerError(
-                f"a worker is already running on port {port}; use `soop dial`, or stop it first"
-            )
-        process = _start_worker()
-        try:
-            _wait_until_ready(process, port)
-            return _place_call(
-                settings, scenario, spec, mp3=mp3, guard=lambda: _ensure_running(process)
-            )
-        finally:
-            _stop_worker(process)
+            result = asyncio.run(_place_call(settings, scenario, spec, None))
     except DialerError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr)
         return 130
+
+    audio = result.out_dir / artifacts.CALL_AUDIO
+    if mp3 and audio.is_file():
+        try:
+            artifacts.to_mp3(audio)
+        except (OSError, subprocess.CalledProcessError) as e:
+            print(f"warning: no call.mp3 ({e}); call.ogg is complete", file=sys.stderr)
+    _print_result(result)
+    return 0 if result.ok else 1
 
 
 def _call_spec(settings: config.Settings, scenario: Scenario, call_id: str | None) -> CallSpec:
@@ -202,41 +227,32 @@ def _call_spec(settings: config.Settings, scenario: Scenario, call_id: str | Non
     return spec
 
 
-def _place_call(
+async def _place_call(
     settings: config.Settings,
     scenario: Scenario,
     spec: CallSpec,
-    *,
-    mp3: bool,
     guard: Callable[[], None] | None,
-) -> int:
+) -> CallResult:
+    """Dispatch one call, wait for it to end and for its artifacts, and read them back."""
     out_dir = settings.recordings_dir / spec.dir_name
-    print(f"call {spec.call_id} · {scenario.id} · dialing {config.TEST_LINE}")
+    print(f"call {spec.call_id} · {scenario.id} · dialing {config.TEST_LINE}", flush=True)
     try:
-        asyncio.run(_dispatch_and_wait(settings, scenario, spec, out_dir, guard))
+        await _dispatch_and_wait(settings, scenario, spec, out_dir, guard)
     except (api.ServerError, OSError) as e:  # OSError: the network, including timeouts
         raise DialerError(f"request to LiveKit failed: {e}") from e
+    return artifacts.read_call(out_dir, spec)
 
-    report = json.loads((out_dir / artifacts.REPORT).read_text(encoding="utf-8"))
-    summary = report["call"]
-    if mp3 and summary["audio"]:
-        try:
-            artifacts.to_mp3(out_dir / artifacts.CALL_AUDIO)
-        except (OSError, subprocess.CalledProcessError) as e:
-            print(f"warning: no call.mp3 ({e}); call.ogg is complete", file=sys.stderr)
-    duration = artifacts.clock(summary["duration_s"]) if summary["duration_s"] is not None else "?"
+
+def _print_result(result: CallResult) -> None:
+    duration = artifacts.clock(result.duration_s) if result.duration_s is not None else "?"
     print(
-        f"call {spec.call_id} · {scenario.id} · {duration} · close: {summary['close_reason']} · "
-        f"{report['latency']['turns']} patient turns"
+        f"call {result.call.call_id} · {result.call.scenario} · {duration} · "
+        f"close: {result.close_reason or '?'} · "
+        f"{result.turns if result.turns is not None else '?'} patient turns"
     )
-    print(f"{out_dir}/")
-    if summary["dial_error"]:
-        print(f"error: {summary['dial_error']}", file=sys.stderr)
-        return 1
-    if not summary["audio"]:
-        print("error: the call left no audio; see the worker log above", file=sys.stderr)
-        return 1
-    return 0
+    print(f"{result.out_dir}/", flush=True)
+    if result.error:
+        print(f"error: {result.error}", file=sys.stderr, flush=True)
 
 
 async def _dispatch_and_wait(
@@ -276,7 +292,105 @@ async def _hang_up(lkapi: api.LiveKitAPI, room: str) -> None:
         print(f"warning: could not delete room {room} to hang up: {e}", file=sys.stderr)
 
 
+# --- soop campaign ---
+
+
+def campaign(*, only: list[str], start: str | None) -> int:
+    """`soop call` in a loop around one worker: every selected scenario, in order."""
+    if check() != 0:
+        return 1
+    settings = config.load_settings()
+    try:
+        planned = scenarios.select(scenarios.load_all(), only=only, start=start)
+    except ScenarioError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    if not planned:
+        print("error: no scenario matches both --only and --from", file=sys.stderr)
+        return 2
+    print(
+        f"campaign: {len(planned)} calls, one at a time: scenarios {_numbers(planned)}", flush=True
+    )
+
+    results: list[CallResult] = []
+
+    def on_result(result: CallResult) -> None:
+        results.append(result)
+        _print_result(result)
+
+    status = 0
+    try:
+        with _spawned_worker(settings.worker_port) as guard:
+            asyncio.run(
+                dialer.run_campaign(
+                    planned,
+                    lambda scenario, spec: _place_call(settings, scenario, spec, guard),
+                    settings.recordings_dir,
+                    on_result=on_result,
+                )
+            )
+    except DialerError as e:  # the worker died or never registered
+        print(f"error: {e}", file=sys.stderr)
+        status = 1
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        status = 130
+
+    failed = [r for r in results if not r.ok]
+    not_run = planned[len(results) :]
+    if results:
+        print(f"\n{_campaign_table(results)}\n")
+        for r in failed:
+            print(f"call {r.call.call_id} failed: {r.error}")
+    print(f"{len(results)} of {len(planned)} calls placed, {len(failed)} failed")
+    if not_run:
+        if status == 0:
+            print(f"stopped after {dialer.CAMPAIGN_MAX_FAILURES_IN_A_ROW} failed calls in a row")
+        resume = f"--only {_numbers(not_run, ',')}" if only else f"--from {not_run[0].number:02d}"
+        print(f"scenarios not run: {_numbers(not_run)}; resume with `soop campaign {resume}`")
+    if status:
+        return status
+    return 1 if failed or not_run else 0
+
+
+def _numbers(planned: list[Scenario], sep: str = ", ") -> str:
+    return sep.join(f"{s.number:02d}" for s in planned)
+
+
+def _campaign_table(results: list[CallResult]) -> str:
+    """One row per call: call id · scenario · duration · close reason · directory."""
+    rows = [("call", "scenario", "duration", "close", "directory")]
+    for r in results:
+        duration = artifacts.clock(r.duration_s) if r.duration_s is not None else "-"
+        close = "FAILED" if r.error else r.close_reason or "-"
+        rows.append((r.call.call_id, r.call.scenario, duration, close, f"{r.out_dir}/"))
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]) - 1)]
+    return "\n".join(
+        "  ".join([*(c.ljust(w) for c, w in zip(row[:-1], widths, strict=True)), row[-1]])
+        for row in rows
+    )
+
+
 # --- The spawned worker ---
+
+
+@contextmanager
+def _spawned_worker(port: int) -> Iterator[Callable[[], None]]:
+    """Start the worker, wait until it has registered with LiveKit, and stop it on the way out.
+
+    Yields a guard that raises `WorkerExited` once the worker process has died.
+    """
+    if _worker_ready(port):
+        raise DialerError(
+            f"a worker is already running on port {port}; stop it first "
+            "(or place single calls through it with `soop dial`)"
+        )
+    process = _start_worker()
+    try:
+        _wait_until_ready(process, port)
+        yield lambda: _ensure_running(process)
+    finally:
+        _stop_worker(process)
 
 
 def _start_worker() -> subprocess.Popen[bytes]:
@@ -305,7 +419,7 @@ def _wait_until_ready(process: subprocess.Popen[bytes], port: int) -> None:
 
 def _ensure_running(process: subprocess.Popen[bytes]) -> None:
     if (code := process.poll()) is not None:
-        raise DialerError(f"the worker exited with code {code}; its log is above")
+        raise dialer.WorkerExited(f"the worker exited with code {code}; its log is above")
 
 
 def _stop_worker(process: subprocess.Popen[bytes]) -> None:

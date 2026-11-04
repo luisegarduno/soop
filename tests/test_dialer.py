@@ -1,4 +1,5 @@
-"""Dispatch metadata, room names, call ids, the SIP request and the waits, all offline."""
+"""Dispatch metadata, room names, call ids, the SIP request, the waits and the campaign loop,
+all offline."""
 
 import asyncio
 import json
@@ -7,9 +8,9 @@ from types import SimpleNamespace
 import pytest
 from livekit import api
 
-from soop import config, dialer
+from soop import config, dialer, scenarios
 from soop.config import NotAllowedNumber
-from soop.dialer import CallOverrun, CallSpec, DialerError
+from soop.dialer import CallOverrun, CallResult, CallSpec, DialerError, WorkerExited
 
 # --- One call's identity ---
 
@@ -188,3 +189,94 @@ async def test_wait_for_file(tmp_path):
     await dialer.wait_for_file(path, timeout=5)
     with pytest.raises(DialerError, match="did not appear"):
         await dialer.wait_for_file(tmp_path / "missing.json", timeout=0.01)
+
+
+# --- The campaign ---
+
+
+class FakeCalls:
+    """Stands in for one call each: `outcomes` says how each goes, in order ("ok", "failed",
+    "no-dir", or an exception to raise). Calls that got through leave their directory."""
+
+    def __init__(self, recordings, *outcomes):
+        self.recordings = recordings
+        self.outcomes = list(outcomes)
+        self.placed = []
+
+    async def __call__(self, scenario, call):
+        self.placed.append((scenario.id, call.call_id))
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        out_dir = self.recordings / call.dir_name
+        if outcome != "no-dir":
+            out_dir.mkdir(parents=True)
+        error = None if outcome == "ok" else "call not answered: 480 Temporarily Unavailable"
+        return CallResult(
+            call, out_dir, duration_s=90.0, close_reason="USER_INITIATED", error=error
+        )
+
+
+@pytest.fixture
+def planned():
+    return scenarios.load_all()[:5]
+
+
+async def campaign(recordings, planned, calls, **kwargs):
+    return await dialer.run_campaign(planned, calls, recordings, pause_s=0, **kwargs)
+
+
+async def test_campaign_places_one_call_per_scenario_with_chronological_ids(tmp_path, planned):
+    make_dirs(tmp_path, "01-refill-controlled-substance")  # call 01 happened before
+    calls = FakeCalls(tmp_path, *["ok"] * 5)
+    seen = []
+    results = await campaign(tmp_path, planned, calls, on_result=seen.append)
+    assert calls.placed == [(s.id, f"{n:02d}") for n, s in enumerate(planned, start=2)]
+    assert seen == results and all(r.ok for r in results)
+    assert results[0].out_dir == tmp_path / "02-new-patient-scheduling"
+
+
+async def test_campaign_pauses_between_calls_not_before_the_first(tmp_path, planned, monkeypatch):
+    pauses = []
+
+    async def sleep(seconds):
+        pauses.append(seconds)
+
+    monkeypatch.setattr(dialer.asyncio, "sleep", sleep)
+    await dialer.run_campaign(planned[:3], FakeCalls(tmp_path, "ok", "ok", "ok"), tmp_path)
+    assert pauses == [dialer.CAMPAIGN_PAUSE_S] * 2
+
+
+async def test_one_failure_does_not_stop_the_campaign(tmp_path, planned):
+    calls = FakeCalls(tmp_path, "ok", "failed", "ok", "failed", "ok")
+    results = await campaign(tmp_path, planned, calls)
+    assert [r.ok for r in results] == [True, False, True, False, True]
+
+
+async def test_two_failures_in_a_row_stop_the_campaign(tmp_path, planned):
+    calls = FakeCalls(tmp_path, "ok", "failed", "failed", "ok", "ok")
+    results = await campaign(tmp_path, planned, calls)
+    assert [r.call.scenario for r in results] == [s.id for s in planned[:3]]
+    assert len(calls.placed) == 3
+
+
+async def test_a_call_that_raises_counts_as_a_failure(tmp_path, planned):
+    calls = FakeCalls(tmp_path, DialerError("request to LiveKit failed: 503"), "ok", "ok")
+    results = await campaign(tmp_path, planned[:3], calls)
+    assert results[0].error == "request to LiveKit failed: 503"
+    assert results[0].out_dir == tmp_path / f"01-{planned[0].id}"
+    assert [r.ok for r in results] == [False, True, True]
+
+
+async def test_a_call_that_left_no_directory_frees_its_id(tmp_path, planned):
+    calls = FakeCalls(tmp_path, "no-dir", "ok")
+    await campaign(tmp_path, planned[:2], calls)
+    assert [call_id for _, call_id in calls.placed] == ["01", "01"]
+
+
+async def test_a_dead_worker_ends_the_campaign_at_once(tmp_path, planned):
+    calls = FakeCalls(tmp_path, "ok", WorkerExited("the worker exited with code 1"), "ok")
+    seen = []
+    with pytest.raises(WorkerExited):
+        await campaign(tmp_path, planned, calls, on_result=seen.append)
+    assert len(seen) == 1 and len(calls.placed) == 2

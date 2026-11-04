@@ -15,7 +15,14 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from soop import artifacts, scenarios
-from soop.artifacts import build_report, clock, latency_summary, render_transcript, write_call
+from soop.artifacts import (
+    build_report,
+    clock,
+    latency_summary,
+    read_call,
+    render_transcript,
+    write_call,
+)
 from soop.dialer import CallSpec
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -248,3 +255,59 @@ def test_write_call_leaves_the_three_artifacts(report, tmp_path):
     assert (out / artifacts.CALL_AUDIO).read_bytes() == b"OggS fake"
     assert json.loads((out / artifacts.REPORT).read_text(encoding="utf-8")) == report
     assert (out / artifacts.TRANSCRIPT).read_text(encoding="utf-8").startswith("# call 01 · ")
+
+
+# --- Reading a call back (soop call, soop campaign) ---
+
+CALL_01 = CallSpec("refill-controlled-substance", "01")
+
+
+@pytest.fixture
+def call_dir(report, tmp_path):
+    audio = tmp_path / "audio.ogg"
+    audio.write_bytes(b"OggS fake")
+    out = tmp_path / "01-refill-controlled-substance"
+    write_call(out, report, audio)
+    return out
+
+
+def test_read_call_of_a_complete_directory(call_dir):
+    result = read_call(call_dir, CALL_01)
+    assert result.ok
+    assert (result.call, result.out_dir) == (CALL_01, call_dir)
+    assert (result.duration_s, result.close_reason, result.turns) == (
+        209.9,
+        "PARTICIPANT_DISCONNECTED",
+        11,
+    )
+
+
+def test_read_call_of_a_missing_directory_is_a_failure(tmp_path):
+    result = read_call(tmp_path / "01-refill-controlled-substance", CALL_01)
+    assert not result.ok
+    assert "no report.json" in result.error
+
+
+def test_read_call_of_an_unreadable_report_is_a_failure(call_dir):
+    (call_dir / artifacts.REPORT).write_text("{not json", encoding="utf-8")
+    assert "unreadable" in read_call(call_dir, CALL_01).error
+
+
+def test_read_call_of_an_unanswered_call_is_a_failure(call_dir, report):
+    report["call"]["dial_error"] = "call not answered: 486 Busy Here"
+    (call_dir / artifacts.REPORT).write_text(json.dumps(report), encoding="utf-8")
+    result = read_call(call_dir, CALL_01)
+    assert result.error == "call not answered: 486 Busy Here"
+    assert result.close_reason == "PARTICIPANT_DISCONNECTED"  # what is known is still read
+
+
+@pytest.mark.parametrize("audio", ["missing", "empty", "not in the report"])
+def test_read_call_without_audio_is_a_failure(call_dir, report, audio):
+    if audio == "missing":
+        (call_dir / artifacts.CALL_AUDIO).unlink()
+    elif audio == "empty":
+        (call_dir / artifacts.CALL_AUDIO).write_bytes(b"")
+    else:
+        report["call"]["audio"] = None
+        (call_dir / artifacts.REPORT).write_text(json.dumps(report), encoding="utf-8")
+    assert "no audio" in read_call(call_dir, CALL_01).error
