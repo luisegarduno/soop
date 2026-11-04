@@ -1,0 +1,28 @@
+# call 23 · barge-in · 2026-11-04 09:35 PST · 3:16 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes, but I cannot open
+[0:15] CLINIC   Thank you.
+[0:17] CLINIC   After the fourth glitch, would you like to create an emote patient profile?
+[0:20] CLINIC   just first and last name started.
+[0:23] PATIENT  The clinic agent's line is garbled, and they ask whether I want to create a patient profile with my first and last name. I should go along with that, since it's a name request. Hi, yes, that's fine. My name is Priya Shah.
+[0:40] CLINIC   Your patient profile has been created, and your date of birth is listed as July fourth two thousand seven. How may I help you today?
+[0:42] PATIENT  Sorry to cut in, I'm on a quick break at work.
+[0:49] PATIENT  That date of birth is wrong. My date of birth is October 5, 1991. Could you fix that, please? I'm in a bit of a hurry on my break.
+[1:04] CLINIC   I have your number as seven three seven four seven seven.
+[1:08] CLINIC   Twenty seven seven.
+[1:10] CLINIC   Is this the best number for the client to call you back about your date of birth?
+[1:15] PATIENT  No, that's not my number. My phone number is 312-555-0175. Please use that one.
+[1:26] CLINIC   Your request to update your date of birth, October fifth nineteen ninety one. Callback at three one two five five five zero one seven five has obsessed the clinician. You will review and follow-up as soon as possible.
+[1:42] CLINIC   I'm talking to you. Clinic support team will contact you soon to update your date of birth.
+[1:42] PATIENT  Thank you,   [interrupted]
+[1:52] PATIENT  Okay, thanks. But I still need to book an appointment for my ankle, so could we do that now? I'm on a short break.
+[2:02] CLINIC   It's getting started quickly. Is there angle appointment for a new injury, a follow-up, or something else?
+[2:09] PATIENT  It's a new injury. I rolled my left ankle on some stairs eight days ago. It's swollen, but I can walk on it. I'd like the earliest morning appointment you have, before ten, any weekday.
+[2:09] CLINIC   They have a monitor angle with doctor on Wednesday, November fourth.
+[2:31] CLINIC   at eight fifteen AM at two point four three. Would you like to eat this point? Just handle it or just...
+[2:39] PATIENT  Wednesday, November fourth works. Could you tell me what time that morning slot   [interrupted]
+[2:44] PATIENT  Yes, please book the eight fifteen slot on Wednesday, November fourth. Could you confirm the day and time once more?
+[2:54] CLINIC   Welcome is Wednesday, November fourth at eight fifteen AM with doctor Zebbu Hockey at Bitcoin Orthodox. Would you like the next week details?
+[3:05] PATIENT  Yes, Wednesday, November fourth at eight fifteen in the morning. Thank you, that's all I needed.
+[3:12] PATIENT  Thanks so much, goodbye!   [end_call]

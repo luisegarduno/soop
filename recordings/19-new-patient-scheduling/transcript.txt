@@ -1,0 +1,18 @@
+# call 19 · new-patient-scheduling · 2026-11-04 09:20 PST · 2:39 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:06] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:23] PATIENT  Hi, I'd like to make an appointment. I'm a new patient and my knee has been bothering me. Sure, my name is Maria Lopez. That's spelled L, O, P, E, Z.
+[0:35] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for demo purposes. How can I help you today?
+[0:44] PATIENT  Oh, I didn't give you that date of birth, but that's fine for now. My actual date of birth is March ninth, nineteen eighty-nine, if you need it. I'd like to book a first appointment for my left knee. It's been aching on the outside after my runs for about six weeks.
+[1:02] CLINIC   Thanks for sharing that. Do you have a specific provider you'd like to see, or are you open to the next available appointment?
+[1:09] PATIENT  Whoever treats knees is fine with me. I'm open to whoever is available.
+[1:16] CLINIC   Let me check the schedule for the next available new patient consultation for your knee. One moment.
+[1:23] CLINIC   You already have a new patient appointment booked with doctor Doobie Hauser on Tuesday, November tenth at ten thirty AM at Pivot Point Orthopedics. Would you like to keep this appointment, reschedule it, or cancel it?
+[1:36] PATIENT  I don't have any appointment booked, so that one isn't mine. I'd like a new one for my knee, on a weekday afternoon next week after two o'clock, if you have anything open.
+[1:49] CLINIC   It looks like the system shows a new patient appointment already booked for you, so I can't schedule another of the same type. Would you like to reschedule the one on Tuesday, November tenth at ten thirty AM?
+[2:00] CLINIC   or should I have the clinic support team review this for you?
+[2:04] PATIENT  I'm not sure where that booking came from, because I've never been to your clinic and I didn't book anything. I don't want to reschedule it. Could you check whether there's an open weekday afternoon slot next week for a new knee consultation? If you can't, I'm fine with the support team looking into it.
+[2:24] CLINIC   Transferring you now.
+[2:28] CLINIC   Hello. You've reached the Pretty Good AI test line. Goodbye.
+[2:34] PATIENT  Okay, thanks anyway. Goodbye.   [end_call]
