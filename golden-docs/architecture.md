@@ -67,6 +67,7 @@ flowchart LR
 | `worker.py` | the LiveKit worker: start the session, dial, hand the call to `artifacts` when it ends |
 | `dialer.py` | the dispatch, chronological call ids, the SIP request, waiting for a call to end, the campaign loop |
 | `artifacts.py` | `call.ogg`, `transcript.txt`, `report.json`; owns the user/assistant → clinic/patient inversion |
+| `review.py` | `soop review`: silences from `report.json`, the rubric prompt, Claude's candidates → `findings.md`, grouped across calls → `findings_overall.md` |
 
 Everything runs on LiveKit Agents 1.8.10, the current stable release, using only its
 non-deprecated APIs (`AgentServer` with `@server.rtc_session`, `TurnHandlingOptions`,
@@ -364,15 +365,34 @@ here, and deployed containers do not carry it either).
 
 ### Finding bugs: LLM-drafted candidates, a human-curated report
 
-**Decision.** A review step will feed each call's transcript, the scenario's `expect` text and
-its latency figures to Claude with a fixed rubric (wrong or inconsistent practice facts,
-impossible appointments confirmed, identity verification skipped, loops and lost context, missed
-emergency escalation, medical advice beyond scope, long silences, interruption handling) and
-write `findings.md` next to the recording, headed as unverified candidates. A person checks each
-candidate against the audio and promotes the real ones to `reports/bugs.md` with severity, call,
-timestamp, what happened and what should have happened. Nothing unverified enters the report.
-Early calls cut short by configuration mistakes move to `recordings/early/` instead of being
-deleted, because they are the evidence that the bot was improved.
+**Decision.** `soop review` feeds each call's transcript, its scenario (goal, `expect` text and
+the patient's script), the silences over 4 s and the bot's latency from `report.json`, and what
+the clinic agent said on every other call to Claude with a fixed rubric (wrong or inconsistent
+practice facts, impossible appointments confirmed, identity verification skipped, loops and
+lost context, missed emergency escalation, medical advice beyond scope, long silences,
+interruption handling), and writes `findings.md` next to the recording, headed as unverified
+candidates. A person checks each candidate against the audio and promotes the real ones to
+`reports/bugs.md` with severity, call, timestamp, what happened and what should have happened.
+Nothing unverified enters the report. Early calls cut short by configuration mistakes move to
+`recordings/early/` instead of being deleted, because they are the evidence that the bot was
+improved.
+
+- Silences come from the session's speaking-state events, not the chat history, which drops a
+  clinic turn that ended while the patient was talking over it.
+- Claude answers in JSON, so every `findings.md` has the bug report's entry shape, and each
+  quote is looked up in the transcript: a candidate whose words are elsewhere or nowhere gets a
+  "Check" line.
+- Our bot's own mistakes are a separate list in `findings.md`, so they feed the simulator's
+  tuning and can never be promoted as clinic bugs.
+- The review keeps Claude's adaptive thinking on (the patient turns it off for latency) and
+  uses the same `LLM_MODEL`.
+- The first campaign drafted 83 candidates, most of them one behaviour seen on several calls, and
+  checking them one by one was too slow. So the review ends with one more answer from Claude
+  that groups every call's candidates into issues, and writes `recordings/findings_overall.md`:
+  one row per issue, most severe first, with its calls, a moment to listen to first and the
+  details. Claude only says which candidates belong together; the code drops ids it made up,
+  gives a candidate it left out a row of its own, and takes an issue's severity from its most
+  severe candidate, so nothing drafted goes missing between the two files.
 
 **Considered.** Manual review only (slower triage, no systematic rubric; the human review happens
 anyway). LiveKit's `JudgeGroup` evaluators (they grade the agent's own turns, which here are the

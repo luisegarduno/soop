@@ -35,6 +35,12 @@ timestamp, and fixed.
   every choice.
 - **Bounded calls.** Ringing is capped at 30 s, each call at its scenario's `max_minutes` (never
   more than 5), and Ctrl+C hangs up before it exits.
+- **Bug leads, then a curated report.** `uv run soop review --all` has Claude read every call
+  against a fixed rubric and writes candidate issues, with severity, timestamp and quote, to
+  each call's `findings.md`, marked unverified. It then groups them across calls into
+  `recordings/findings_overall.md`: one table row per issue, most severe first, with every call
+  it was seen on, so each issue is checked once. Only issues a person has heard in the
+  recording go into [`reports/bugs.md`](reports/bugs.md).
 
 ## Requirements
 
@@ -191,14 +197,40 @@ uv run soop worker                              # terminal 1: the worker, in the
 uv run soop dial refill-controlled-substance    # terminal 2: one call through it
 ```
 
+### Reviewing calls
+
+```bash
+uv run soop review --all       # every call under recordings/ (a few cents)
+uv run soop review 08 14       # just these calls, by number or directory
+uv run soop review --overall   # only regroup the findings.md files already written
+```
+
+For each call, Claude (`LLM_MODEL`, with its own thinking left on) gets the transcript, the
+scenario's goal and expectations, the silences in `report.json` and what the clinic agent said
+on every other call, and drafts `findings.md` next to the recording: candidate clinic bugs in
+the bug report's entry format, and separate notes on the patient bot. Each quote is looked up
+in the transcript, and a candidate whose words are not where it says gets a "Check" line.
+Candidates are leads, not findings: play `call.ogg` at the timestamp before promoting one to
+[`reports/bugs.md`](reports/bugs.md), which explains how. Running the review again replaces the
+file. It needs only `ANTHROPIC_API_KEY`.
+
+After the calls, every call's `findings.md` is read back and Claude groups the candidates into
+issues, the same behaviour on several calls being one issue (Claude only says which candidates
+belong together; a candidate it leaves out gets a row of its own). The result is
+`recordings/findings_overall.md`: a table of issues, most severe first, each with the calls and
+timestamps it was seen at, a **Listen first** moment and the details. Start verifying there:
+one listen per row instead of one per candidate. `--overall` rebuilds only this file, without
+reviewing any call again.
+
 ## What a call leaves behind
 
 ```text
 recordings/01-refill-controlled-substance/
 ├── call.ogg         2-channel 48 kHz Opus, 32 kbps: left = clinic agent, right = patient bot
 ├── transcript.txt   both sides, labelled CLINIC / PATIENT, with [m:ss] offsets into call.ogg
-└── report.json      LiveKit's session report (events, chat history with per-turn metrics,
-                     usage, close reason) plus `call` and `latency` summaries
+├── report.json      LiveKit's session report (events, chat history with per-turn metrics,
+│                    usage, close reason) plus `call` and `latency` summaries
+└── findings.md      after `soop review`: candidate issues, not verified
 ```
 
 ```text
@@ -246,15 +278,16 @@ CI runs ruff and pytest with no keys configured. It never places a call.
 
 ```text
 src/soop/
-├── cli.py         soop check | call | campaign | dial | worker
+├── cli.py         soop check | call | campaign | dial | worker | review
 ├── config.py      settings from .env; the test line and its allowlist; the registered identity
 ├── scenarios.py   scenarios/*.yaml → Scenario; picking scenarios for a campaign
 ├── patient.py     PatientAgent: the persona, end_call, no replies before the call is answered,
 │                  the idle nudge and the barge-in
-├── pipeline.py    the only module that names providers: STT, LLM, TTS, turn handling
+├── pipeline.py    the only module that names a call's providers: STT, LLM, TTS, turn handling
 ├── worker.py      the LiveKit worker: start the session, dial, save the call when it ends
 ├── dialer.py      dispatch, call ids, the SIP request, waiting for a call to end, the campaign
-└── artifacts.py   call.ogg, transcript.txt and report.json, and reading them back
+├── artifacts.py   call.ogg, transcript.txt and report.json, and reading them back
+└── review.py      soop review: silences, the rubric prompt, findings.md, findings_overall.md
 ```
 
 ## License
