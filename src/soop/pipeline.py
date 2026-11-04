@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from livekit.agents import AgentSession, TurnHandlingOptions, stt, tts
+from typing import Any
+
+from livekit.agents import NOT_GIVEN, AgentSession, NotGivenOr, TurnHandlingOptions, llm, stt, tts
+from livekit.agents.utils import is_given
 from livekit.plugins import anthropic, assemblyai, cartesia, deepgram, inworld
 
 from .config import Settings
@@ -31,7 +34,24 @@ def build_stt(settings: Settings) -> stt.STT:
 
 def build_llm(settings: Settings) -> anthropic.LLM:
     # Never pass `temperature`: the 5.5 models reject non-default sampling with a 400.
-    return anthropic.LLM(model=settings.llm_model, max_tokens=200, caching="ephemeral")
+    return PatientLLM(model=settings.llm_model, max_tokens=200, caching="ephemeral")
+
+
+class PatientLLM(anthropic.LLM):
+    """The Anthropic plugin with thinking turned off, which the plugin has no option for.
+
+    The 5.5 models think adaptively by default. On call 02 four replies spent the whole
+    max_tokens on thinking and nothing was spoken; given room to finish (call 04), thinking
+    tripled the time to the first word. Off, a reply starts in about 0.7 s.
+    """
+
+    def chat(
+        self, *, extra_kwargs: NotGivenOr[dict[str, Any]] = NOT_GIVEN, **kwargs: Any
+    ) -> llm.LLMStream:
+        extra = {"thinking": {"type": "disabled"}}
+        if is_given(extra_kwargs):
+            extra.update(extra_kwargs)
+        return super().chat(extra_kwargs=extra, **kwargs)
 
 
 def build_tts(scenario: Scenario, settings: Settings) -> tts.TTS:
@@ -52,6 +72,10 @@ def build_turn_handling() -> TurnHandlingOptions:
             "mode": "adaptive",
             "resume_false_interruption": True,
             "false_interruption_timeout": 1.5,
+            # Keep transcribing the clinic agent while the patient talks over it (a barge-in
+            # line is the only uninterruptible speech). The default drops that audio to keep a
+            # speaker's echo out of the STT; the callee's phone track carries no echo of ours.
+            "discard_audio_if_uninterruptible": False,
         },
         preemptive_generation={"enabled": True},
     )

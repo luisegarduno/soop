@@ -61,6 +61,10 @@ def test_interruptions_are_adaptive_and_resume(session):
     assert interruption["false_interruption_timeout"] == 1.5
 
 
+def test_clinic_is_still_transcribed_while_the_patient_talks_over_it(session):
+    assert session.options.interruption["discard_audio_if_uninterruptible"] is False
+
+
 def test_preemptive_generation_and_away_timeout(session):
     assert session.options.preemptive_generation["enabled"] is True
     assert session.options.user_away_timeout == 20.0
@@ -73,6 +77,18 @@ def test_llm_is_claude_without_temperature(session):
     assert not is_given(llm._opts.temperature)  # the 5.5 models reject non-default sampling
     assert llm._opts.max_tokens == 200
     assert llm._opts.caching == "ephemeral"
+
+
+def test_llm_turns_thinking_off_on_every_request(session, monkeypatch):
+    seen = []
+    monkeypatch.setattr(anthropic.LLM, "chat", lambda self, **kwargs: seen.append(kwargs))
+    session.llm.chat(chat_ctx=None)
+    session.llm.chat(chat_ctx=None, extra_kwargs={"metadata": {"user_id": "x"}})
+    assert seen[0]["extra_kwargs"] == {"thinking": {"type": "disabled"}}
+    assert seen[1]["extra_kwargs"] == {
+        "thinking": {"type": "disabled"},
+        "metadata": {"user_id": "x"},
+    }
 
 
 def test_stt_is_flux_with_eager_end_of_turn(session):
