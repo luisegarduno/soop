@@ -1,0 +1,25 @@
+# call 10 · reschedule-existing · 2026-11-03 23:40 PST · 3:00 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:06] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:24] PATIENT  Hi, this is L G. I have a follow-up appointment this Thursday and I need to move it.
+[0:33] CLINIC   I can help with that. To get started, would you like to create a demo patient profile?
+[0:37] CLINIC   I just need your first and last name.
+[0:40] PATIENT  Sure, my name is L G.
+[0:45] CLINIC   Thanks.
+[0:45] CLINIC   Could you please tell me your first name and your last name?
+[0:50] PATIENT  My first name is L and my last name is G.
+[1:01] CLINIC   Your patient profile has been created, and your date of birth is July fourth two thousand for demo purposes. How may I help you today,
+[1:11] PATIENT  Thanks. I need to move my follow-up appointment with the surgeon. It's supposed to be this Thursday afternoon, and I have a work trip that week.
+[1:22] CLINIC   You have an appointment scheduled for Thursday, November fifth at two fifteen PM with Judy Hauser at Nashville two two zero Athens Way. Is this the appointment you want to move?
+[1:33] PATIENT  Yes, that sounds like the one. Can we move it to a morning next week? Any morning except Monday would work for me.
+[1:42] CLINIC   The next opening is Tuesday, November tenth at ten thirty AM in Nashville with Dubey Hauser. Would you like to move your appointment to that time?
+[1:52] PATIENT  Yes, Tuesday the tenth at ten thirty in the morning works for me. Please go ahead and move it.
+[2:00] CLINIC   Before I move your appointment, can you tell me the reason you need to reschedule?
+[2:07] PATIENT  I have a work trip from Wednesday to Friday this week, so I won't be able to make it Thursday.
+[2:14] CLINIC   Thank you. To confirm, you want to move your appointment with Doody Houser to Tuesday, November tenth at ten thirty AM in Nashville. Is that correct?
+[2:24] PATIENT  Yes, that's correct. Can you also confirm that the Thursday appointment is cancelled?
+[2:32] CLINIC   Your Thursday appointment has been moved to Tuesday, November tenth at ten thirty AM with Dugie Alder. The original Thursday slot is now canceled. Would you like me to send you a text with your new appointment details?
+[2:46] PATIENT  Yes, a text would be great, thank you. And thanks for your help today.   [end_call]
+[2:53] CLINIC   You're welcome. Your appointment is all set. If you need anything else, just let us know.
+[2:58] CLINIC   Have a great day.

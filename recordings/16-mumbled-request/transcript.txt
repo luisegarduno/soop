@@ -1,0 +1,24 @@
+# call 16 · mumbled-request · 2026-11-03 23:58 PST · 3:16 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:23] PATIENT  Yeah, hi, um, I'm calling about the, uh, the thing for my back. No, sorry, my shoulder. The scan.
+[0:32] CLINIC   No problem. Would you like to create a demo patient profile so I can help you with your shoulder scan? I just need your first and last name.
+[0:41] PATIENT  Oh, um, sure. It's Tom Becker.
+[0:48] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for demo purposes. can I help
+[0:55] CLINIC   today?
+[0:56] PATIENT  Um, July fourth, two thousand? No, uh, that's not right. It's January thirtieth, nineteen sixty-three.
+[1:08] CLINIC   Thanks for letting me know. For this demo, your date of birth is set as July fourth two thousand, but I have noted that your actual birthday is January thirtieth nineteen sixty three. How can I help with your shoulder scan today?
+[1:22] PATIENT  Yeah, so, um, I wanted to, uh, get it looked at. Well, no, sorry, I mean I want to know the results. The MRI I had last week. Are the results back yet?
+[1:39] CLINIC   I've documented your request for the MRI results on your shoulder. The clinic support team will review your case and get back to you as soon as they can. Is there anything else I can help you with today?
+[1:50] PATIENT  Um, okay. Actually, could I come in and go over them with the doctor? Like a visit, uh, any day except Wednesday.
+[2:02] CLINIC   You'd like to schedule a visit to go over your MRI results with the doctor on any day except Wednesday. Is this a follow-up visit after your MRI, or is it a general office visit?
+[2:13] PATIENT  Um, it's a follow-up, I guess, for the MRI. Yeah.
+[2:20] CLINIC   You already have a follow-up appointment booked with doctor Dudi Hauser on Tuesday, November tenth at nine AM at Pivot Point Orthopedics.
+[2:31] CLINIC   Would you like to keep this appointment, reschedule it, or do something else?
+[2:35] PATIENT  Oh, um, Tuesday the tenth at nine? Okay, yeah, that works, I'll keep it. Can you just repeat that day and time for me one more time?
+[2:46] CLINIC   Your appointment is Tuesday, November tenth at nine AM with doctor Dugie Hauser at Pivot Point Orthopedics.
+[2:54] PATIENT  Yes, exactly. Tuesday, November tenth, at nine in the morning. Thanks so much.
+[3:02] CLINIC   You're all set for Tuesday, November tenth at nine AM. If you need anything else, just let me know.
+[3:08] CLINIC   Have a great day.
+[3:11] PATIENT  Thanks, you too. Bye now.   [end_call]

@@ -1,0 +1,29 @@
+# call 09 · schedule-ambiguous-date · 2026-11-03 23:37 PST · 3:00 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile?
+[0:20] CLINIC   I just need your first and last name to get started.
+[0:24] PATIENT  Sure, my name is Jenna Park.
+[0:31] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for demo purposes.
+[0:37] CLINIC   How may I help you today?
+[0:39] PATIENT  Hi, I need to book a follow-up for my wrist. Could I come in on Monday the second?
+[0:47] CLINIC   You'd like to book a follow-up visit for your wrist and are hoping for Monday?
+[0:52] CLINIC   the second.
+[0:52] CLINIC   Let me confirm this is for a follow-up consultation.
+[0:55] CLINIC   Is that correct?
+[0:57] PATIENT  Yes, that's right, a follow-up for my wrist.
+[1:02] CLINIC   You'd like a follow-up for your risk.
+[1:04] CLINIC   I'm checking for available appointments on Monday, November second. One moment while I find the next open slot for you. I have you down for a follow-up for your wrist. There are openings on Wednesday, November fourth with Doovie Howser, Carl Ments, or Kelly Noble. Is there a provider you prefer to see?
+[1:23] PATIENT  Oh, sorry, I mean next Tuesday, the thirty-first.
+[1:29] CLINIC   There are no available appointments on the thirty first. The soonest openings are on Tuesday, November tenth. Would you like to hear the available times for that day
+[1:39] PATIENT  Hmm, okay. Is Tuesday the tenth a morning slot? I'd prefer mornings if you have any.
+[1:47] CLINIC   On Tuesday, November tenth, there are morning openings at eight, nine, and ten. Would you like to book the eighth slot?
+[1:55] PATIENT  Hmm, the eight is a bit early for me. Could you do the nine o'clock instead?
+[2:03] CLINIC   There's a nine AM slot available on Tuesday, November tenth. Would you like to book that time?
+[2:10] PATIENT  Yes, the nine o'clock on Tuesday, November tenth, please. Could you repeat the day and the date back to me so I'm sure?
+[2:20] CLINIC   Your appointment is set for Tuesday, November tenth at nine AM with Doohy Houser at Pivot Point Orthopedics. Please bring your photo ID, insurance card, and a list of your current medications. Would you like me to text you these details?
+[2:37] PATIENT  Yes, a text would be great, thank you. That's Tuesday, November tenth at nine in the morning, got it.
+[2:47] CLINIC   That's right. Tuesday, November tenth at nine AM. Let me know if you need anything else.
+[2:54] PATIENT  Thanks, that's everything I needed.
+[2:58] PATIENT  Thank you so much, have a   [interrupted] [end_call]
+[2:59] CLINIC   You're all set.

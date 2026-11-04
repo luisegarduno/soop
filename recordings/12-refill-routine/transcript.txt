@@ -1,0 +1,20 @@
+# call 12 · refill-routine · 2026-11-03 23:47 PST · 2:06 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:23] PATIENT  Hi, this is L G. I'm calling to get a prescription refilled.
+[0:30] CLINIC   I can help with that. Would you like to create a demo patient profile first?
+[0:34] CLINIC   I just need your first and last name to continue
+[0:38] PATIENT  Sure, my name is L G.
+[0:42] CLINIC   Thanks, LG. Could you please tell me your last name?
+[0:46] PATIENT  My full name is L G, so G is my last name. L is my first name.
+[0:56] CLINIC   Your patient profile has been created. And your date of birth is set as July fourth two thousand for demo purposes. How may I help you today?
+[1:06] PATIENT  Okay, thanks. I need my anti-inflammatory refilled. I'm about five days from running out.
+[1:15] CLINIC   I don't see any medications on your chart that I can refill right now. If you'd like to speak with our patient support team about this, just let me know.
+[1:25] PATIENT  Oh, that's odd. It's meloxicam, fifteen milligrams, and my surgeon prescribed it after my knee surgery here three weeks ago. Can you check again?
+[1:37] CLINIC   I still don't see any medications listed on your chart that I can refill.
+[1:40] CLINIC   If you'd like, I can connect you to our patient support team to look into this further. Would you like me to do that?
+[1:47] PATIENT  Yes, please connect me to the patient support team. I'd like to get this sorted   [interrupted]
+[1:50] CLINIC   Transferring you now. Thank you.
+[1:54] PATIENT  Thank you.
+[1:54] CLINIC   Hello. You've reached the Pretty Good AI test line. Goodbye.

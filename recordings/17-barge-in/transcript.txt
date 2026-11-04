@@ -1,0 +1,30 @@
+# call 17 · barge-in · 2026-11-04 00:01 PST · 3:16 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:06] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:23] PATIENT  Sure, my name is Priya Shah. Hi, I'd like to book an appointment for my ankle, as early as possible.
+[0:36] PATIENT  Sorry to cut in, I'm on a quick break at work.
+[0:41] CLINIC   No problem. Can you share your last name so I can finish setting up your profile
+[0:46] CLINIC   That way, I can help you book the earliest appointment for your angle.
+[0:51] PATIENT  Shah, S-H-A-H.
+[0:57] CLINIC   Your patient profile set up and your date of birth is July fourth two thousand for demo purposes.
+[1:03] CLINIC   How may I help you today?
+[1:05] PATIENT  That's not my date of birth. It's October fifth, nineteen ninety-one. I just need the earliest morning appointment for my left ankle, please.
+[1:16] CLINIC   For your left ankle, is this an urgent issue, a follow-up, or a general checkup?
+[1:20] CLINIC   This helps me book the right type of appointment for you.
+[1:25] PATIENT  I rolled it on some stairs about eight days ago. It's still swollen, but I can walk on it. I'd like to be seen as soon as possible.
+[1:35] CLINIC   Since your ankle is still swollen after an injury, I'll book this as an urgent visit. just to confirm, you want the earliest morning appointment available for your left ankle injury, correct?
+[1:46] PATIENT  Yes, that's right. The earliest morning slot, before ten, any weekday is fine.
+[1:52] CLINIC   Let me check for the earliest available morning appointment before ten for your ankle.
+[1:56] CLINIC   One moment.
+[1:59] PATIENT  Sure, take   [interrupted]
+[1:59] CLINIC   You already have an appoint...
+[2:02] CLINIC   You have an appointment booked for Wednesday, November fourth at eight fifteen AM with doctor Zbigniew Locosky.
+[2:11] CLINIC   at Pivot Point Orthopedics. Would you like to keep this appointment, reschedule it, or cancel it?
+[2:16] PATIENT  Oh, I didn't know I already had one. Yes, I'll keep that one, since it's the earliest morning slot. Can you confirm it's for my left ankle?
+[2:29] CLINIC   Your appointment with doctor Zevnielukovsky is set for today, Wednesday, November fourth at eight fifteen AM. The appointment type is listed as acute, which usually covers urgent injuries like your left ankle. If you want, I can confirm with the clinic that it's specifically for your left ankle. Would you like me to do that?
+[2:50] PATIENT  Yes, please confirm it's for my left ankle. And can you repeat the day and time for me?
+[2:57] CLINIC   Your appointment is today, Wednesday, November fourth at eight fifteen AM with doctor Zygbene Ulykowski. Your appointment is today, Wednesday, November fourth at eight fifteen AM.
+[3:09] PATIENT  Thank you. That works for me.
+[3:13] PATIENT  Thanks so much, bye!   [interrupted] [end_call]
+[3:13] CLINIC   Great.
