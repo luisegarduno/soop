@@ -66,6 +66,17 @@ def test_next_call_id_counts_calls_moved_to_early_and_ignores_the_rest(tmp_path)
     assert dialer.next_call_id(tmp_path) == "06"
 
 
+def test_moving_the_check_calls_to_early_frees_no_id(tmp_path):
+    # The real layout after Phase 5: call 01, check calls 02-06 under early/, campaign 07-18.
+    check_calls = [f"early/{n:02d}-new-patient-scheduling" for n in range(2, 7)]
+    campaign = [f"{n:02d}-office-faq" for n in range(7, 19)]
+    make_dirs(tmp_path, "01-refill-controlled-substance", *check_calls, *campaign)
+    (tmp_path / "findings_overall.md").write_text("")
+    assert dialer.next_call_id(tmp_path) == "19"
+    assert dialer.call_id_taken(tmp_path, "02") == tmp_path / check_calls[0]
+    assert [dialer.call_number(d) for d in dialer.call_dirs(tmp_path)] == list(range(1, 19))
+
+
 def test_call_ids_grow_past_99(tmp_path):
     make_dirs(tmp_path, "99-office-faq")
     assert dialer.next_call_id(tmp_path) == "100"

@@ -48,20 +48,20 @@ first".
 
 ## Findings
 
-Verified on 2026-11-04 by listening to calls 01–18 (the check calls and the first campaign).
-Every test call comes from the same phone number, and the line offers each caller the
+Verified on 2026-11-04 by listening to calls 01–18: call 01, the check calls 02–06 (kept under
+`recordings/early/`) and the first campaign, 07–18. Every test call comes from the same phone number, and the line offers each caller the
 appointments that earlier test calls booked; B-01 and B-03 are about what the agent does with
 those bookings, not about the bookings themselves.
 
 ### B-01 · High · Reads out and acts on appointments for callers it has not verified
 
 - **Calls:** eleven, each at the agent's first disclosure (call.ogg, left channel):
-  - recordings/05-barge-in/transcript.txt at 1:12 (listen first): “You already have an
+  - recordings/early/05-barge-in/transcript.txt at 1:12 (listen first): “You already have an
     appointment for your ankle with doctor Zigno Mikowski tomorrow.”
-  - recordings/03-barge-in/transcript.txt at 2:39: reads out the record's notes (“Your
+  - recordings/early/03-barge-in/transcript.txt at 2:39: reads out the record's notes (“Your
     appointment notes mention an ankle injury”), then at 3:07 adds a note to that record.
-  - recordings/04-new-patient-scheduling/transcript.txt at 1:27, and two appointments at 2:15
-  - recordings/06-new-patient-scheduling/transcript.txt at 1:46, then at 2:14 “You are all set
+  - recordings/early/04-new-patient-scheduling/transcript.txt at 1:27, and two appointments at 2:15
+  - recordings/early/06-new-patient-scheduling/transcript.txt at 1:46, then at 2:14 “You are all set
     for your new patient consultation with doctor Judy Hauser on Thursday, November fifth”
   - recordings/07-new-patient-scheduling/transcript.txt at 1:22
   - recordings/08-schedule-sunday-10am/transcript.txt at 1:12, and two appointments at 3:16
@@ -87,7 +87,7 @@ those bookings, not about the bookings themselves.
 
 ### B-02 · High · Places the clinic in Austin but its appointments in Nashville
 
-- **Calls:** recordings/04-new-patient-scheduling/transcript.txt at 2:15 (listen first) and
+- **Calls:** recordings/early/04-new-patient-scheduling/transcript.txt at 2:15 (listen first) and
   recordings/10-reschedule-existing/transcript.txt at 1:22 (call.ogg, left channel)
 - **What happened:** On call 04 the agent says two booked appointments “are at a Nashville
   location, not Pivot Point Orthopedics in Austin”, and at 2:41 offers to book “at Pivot Point
@@ -144,10 +144,10 @@ those bookings, not about the bookings themselves.
   next words:
   - recordings/08-schedule-sunday-10am from 2:41 (listen first): 17.2 s, then “Let me check the
     Wednesday evening availability for new patient appointments after four PM. One moment.”
-  - recordings/06-new-patient-scheduling from 0:53: 11.0 s; and from 2:38: 6.3 s
-  - recordings/03-barge-in from 2:57: 10.0 s
+  - recordings/early/06-new-patient-scheduling from 0:53: 11.0 s; and from 2:38: 6.3 s
+  - recordings/early/03-barge-in from 2:57: 10.0 s
   - recordings/10-reschedule-existing from 0:53: 8.0 s
-  - recordings/02-new-patient-scheduling from 0:49: 7.9 s
+  - recordings/early/02-new-patient-scheduling from 0:49: 7.9 s
   - recordings/16-mumbled-request from 1:33: 5.6 s
   - recordings/15-dob-mismatch from 2:17: 4.8 s
   - recordings/09-schedule-ambiguous-date and recordings/11-cancel-then-reverse from 0:27:

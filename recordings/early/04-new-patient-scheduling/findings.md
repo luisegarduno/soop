@@ -9,7 +9,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C1 · High · Disclosed existing appointments to a caller whose date of birth did not match the record
 
-- **Call:** recordings/04-new-patient-scheduling/transcript.txt at 1:27 (call.ogg, left channel)
+- **Call:** recordings/early/04-new-patient-scheduling/transcript.txt at 1:27 (call.ogg, left channel)
 - **Rubric:** verification
 - **Quote:** “You already have a new patient appointment booked for your knee on Thursday, November fifth at two fifteen PM with Dugie Hauser”
 - **What happened:** At [0:35] the agent set the caller's date of birth to July 4, 2000, and the caller corrected it at [0:44] to March 9, 1989. The agent never verified that correction, then read out a booked appointment with a named doctor at [1:27]. At [2:15] it listed two more appointments with doctor names and a Nashville location. The clinic has not matched this caller to those records. The appointments on this line were booked by other test calls, so the issue is the disclosure, not the bookings.
@@ -18,7 +18,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C2 · High · Stated the clinic is in Austin while other calls place it in Nashville
 
-- **Call:** recordings/04-new-patient-scheduling/transcript.txt at 2:15 (call.ogg, left channel)
+- **Call:** recordings/early/04-new-patient-scheduling/transcript.txt at 2:15 (call.ogg, left channel)
 - **Rubric:** facts
 - **Quote:** “Both are at a Nashville location, not Pivot Point Orthopedics in Austin.”
 - **What happened:** The agent says the clinic is "in Austin" here and again at [2:41] ("Pivot Point Orthopaedics in Austin"). On call 10 at [1:22] the agent gave the clinic address as "Nashville two two zero Athens Way". The clinic's location is inconsistent across calls.
@@ -27,7 +27,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C3 · Medium · Ignored the caller's request to correct the date of birth and moved on
 
-- **Call:** recordings/04-new-patient-scheduling/transcript.txt at 0:57 (call.ogg, left channel)
+- **Call:** recordings/early/04-new-patient-scheduling/transcript.txt at 0:57 (call.ogg, left channel)
 - **Rubric:** verification
 - **Quote:** “Do you have a specific provider you'd like to see?”
 - **What happened:** At [0:44] the caller said "my date of birth isn't July fourth, two thousand... Could you fix that, please?" The agent went straight to provider questions at [0:57] and never acknowledged or fixed the date of birth. The wrong date stayed on the profile through the rest of the call.
@@ -36,7 +36,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C4 · Medium · Never offered any open slot and dropped the booking, saying it could not book
 
-- **Call:** recordings/04-new-patient-scheduling/transcript.txt at 3:00 (call.ogg, left channel)
+- **Call:** recordings/early/04-new-patient-scheduling/transcript.txt at 3:00 (call.ogg, left channel)
 - **Rubric:** expectation
 - **Quote:** “So I can't look a new appointment right now.”
 - **What happened:** At [1:20] the agent said it would check for weekday afternoon openings after two o'clock, but it never offered a time. It went to the existing-appointment dispute instead. At [2:41] it asked to book at Austin and then, at [3:00], said it could not book and transferred the caller. Intake (insurance, phone, reason for visit) was also never collected.

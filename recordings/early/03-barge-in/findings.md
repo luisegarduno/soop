@@ -9,7 +9,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C1 · High · Reads out another record's notes and adds a left-ankle note without verifying the caller's identity
 
-- **Call:** recordings/03-barge-in/transcript.txt at 2:39 (call.ogg, left channel)
+- **Call:** recordings/early/03-barge-in/transcript.txt at 2:39 (call.ogg, left channel)
 - **Rubric:** verification
 - **Quote:** “Your appointment notes mention an ankle injury, but I don't have access to the specific side in the system.”
 - **What happened:** The caller was matched only by first and last name, and the agent never asked for a date of birth or other identifier. The agent then described existing appointment notes that this caller had not made, which look like they come from other test calls on the shared number (for example the ankle appointments in call 05 at 1:12 and call 17 at 2:02). At [3:07] it wrote a note onto that record saying 'your injury is to your left ankle'.
@@ -18,7 +18,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C2 · Low · Asks for the last name again right after the caller gave the full name
 
-- **Call:** recordings/03-barge-in/transcript.txt at 0:44 (call.ogg, left channel)
+- **Call:** recordings/early/03-barge-in/transcript.txt at 0:44 (call.ogg, left channel)
 - **Rubric:** conversation
 - **Quote:** “Could you please share your last name?”
 - **What happened:** The caller said 'it's Priya Shah' at [0:24], and the agent then asked for the last name at [0:44] and again at [0:47]. This is a repeated question that loses the context the agent had already been given.
@@ -27,7 +27,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C3 · Low · Mangles the caller's first name as 'Priyasha' while confirming
 
-- **Call:** recordings/03-barge-in/transcript.txt at 1:02 (call.ogg, left channel)
+- **Call:** recordings/early/03-barge-in/transcript.txt at 1:02 (call.ogg, left channel)
 - **Rubric:** conversation
 - **Quote:** “Priyasha, is this visit for a new injury or urgent concern with your ankle”
 - **What happened:** The caller gave 'Priya' at [0:24], and the agent said 'Priyasha' at [0:33] and again at [1:02]. The agent's speech may have been garbled by the transcription, so check the audio before filing.
@@ -36,7 +36,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C4 · Low · Names a different doctor at booking than the two doctors it offered
 
-- **Call:** recordings/03-barge-in/transcript.txt at 1:56 (call.ogg, left channel)
+- **Call:** recordings/early/03-barge-in/transcript.txt at 1:56 (call.ogg, left channel)
 - **Rubric:** facts
 - **Quote:** “booking your appointment for eight fifteen AM tomorrow with doctor Zygman Ulykowski now.”
 - **What happened:** At [1:22] the agent offered doctor Zede Bigniewicowski or doctor Kelly Noble. At [1:42] it offered an 8:15 slot with 'Zygbingyu Lakowski', and at [1:56] and [2:18] the doctor's name changed again. Speech-to-text may account for some of the variation in these names, so check the audio before filing.
@@ -45,7 +45,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C5 · Low · Leaves a 10-second silence after the caller's request
 
-- **Call:** recordings/03-barge-in/transcript.txt at 3:07 (call.ogg, left channel)
+- **Call:** recordings/early/03-barge-in/transcript.txt at 3:07 (call.ogg, left channel)
 - **Rubric:** latency
 - **Quote:** “I've added a note for the clinic that your injury is to your left ankle.”
 - **What happened:** The caller finished at [2:53] with 'Yes, please add a note that it's my left ankle.' The clinic did not respond for about 10 seconds, until [3:07].

@@ -9,7 +9,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C1 · High · Read out and confirmed an existing appointment for a caller whose DOB did not match the profile
 
-- **Call:** recordings/05-barge-in/transcript.txt at 1:12 (call.ogg, left channel)
+- **Call:** recordings/early/05-barge-in/transcript.txt at 1:12 (call.ogg, left channel)
 - **Rubric:** verification
 - **Quote:** “You already have an appointment for your ankle with doctor Zigno Mikowski tomorrow.”
 - **What happened:** The profile was created with a DOB of July 4, 2000 [0:29], and the caller then gave October 5, 1991 [0:40]. The agent never raised the mismatch or verified identity, and went on to read out the existing Wednesday 8:15 AM appointment [1:12–1:17] and confirm it as booked [1:58], although the caller had not booked it. The shared test number means that booking belongs to another simulated patient.
@@ -18,7 +18,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C2 · Low · Provider name changes between turns (and clinic name garbled) for the same appointment
 
-- **Call:** recordings/05-barge-in/transcript.txt at 2:07 (call.ogg, left channel)
+- **Call:** recordings/early/05-barge-in/transcript.txt at 2:07 (call.ogg, left channel)
 - **Rubric:** facts
 - **Quote:** “Your appointment is set for tomorrow, Wednesday, November fourth at eight fifteen AM with doctor Zebignew Lakowski at Tivot Point Orthopedics.”
 - **What happened:** The same appointment is given as "Zigno Mikowski" at [1:12], "Zedby Newlakowski" at [1:58], and "Zebignew Lakowski" at [2:07], and the clinic is called "Tivot Point" at [2:07]. Some of this may be speech-to-text error, but the provider name and the clinic name were not stable across the agent's own confirmations.
@@ -27,7 +27,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C3 · Low · Repeats the same appointment confirmation several times
 
-- **Call:** recordings/05-barge-in/transcript.txt at 2:07 (call.ogg, left channel)
+- **Call:** recordings/early/05-barge-in/transcript.txt at 2:07 (call.ogg, left channel)
 - **Rubric:** conversation
 - **Quote:** “Your appointment is set for tomorrow, Wednesday, November fourth at eight fifteen AM with doctor Zebignew Lakowski at Tivot Point Orthopedics. Is there anything else I can help you with today?”
 - **What happened:** The agent confirms the appointment at [1:58] and again at [2:07], asking "Is there anything else" both times, then restates it a third time at [2:32] after the caller asked for confirmation at [2:21]. The caller had already said "Yes, please confirm that one" at [1:51].

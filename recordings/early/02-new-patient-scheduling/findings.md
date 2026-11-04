@@ -9,7 +9,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C1 · Medium · Accepts the date-of-birth correction as if it were recorded, without saying it is not yet updated
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 1:36 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 1:36 (call.ogg, left channel)
 - **Rubric:** expectation
 - **Quote:** “Thanks for letting me know your correct date of birth.”
 - **What happened:** The caller gave March 9, 1989 at [1:24]. The agent thanked them and moved on, but never said the record still shows the demo date or that the change needs a clinic follow-up. Later calls show the profile still carrying the July 4, 2000 demo date.
@@ -18,7 +18,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C2 · Medium · Booked a Thursday that is this week, not next week, without saying so
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 2:35 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 2:35 (call.ogg, left channel)
 - **Rubric:** expectation
 - **Quote:** “on Thursday, November fifth, there's a two fifteen PM opening with Dudi Houser at Pivot Point Orthopedics.”
 - **What happened:** The caller asked for a weekday afternoon next week. The call is on Tuesday, November 3, so Thursday, November 5 is this week. The agent offered it as the fix for the afternoon request and never noted the week. The caller accepted it at [2:46] believing it was the requested week.
@@ -27,7 +27,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C3 · Medium · Never states the clinic location, though the caller asked where
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 2:55 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 2:55 (call.ogg, left channel)
 - **Rubric:** expectation
 - **Quote:** “at Pivot Point Orthopedics.”
 - **What happened:** The confirmation names only the practice, with no street address, city or site. The caller's goal explicitly includes knowing where, and the caller never receives a location at any point in the call.
@@ -36,7 +36,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C4 · Medium · Collected no phone number or insurance, yet offers to text the details
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 2:55 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 2:55 (call.ogg, left channel)
 - **Rubric:** expectation
 - **Quote:** “Would you like me to text you these appointment details?”
 - **What happened:** During intake the agent asked only for the reason for the visit and the provider preference. It never asked for a phone number or insurance, although the caller gave both when asked. The text offer at [2:55] has no number on file behind it, and insurance is only mentioned as a card to bring.
@@ -45,7 +45,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C5 · Medium · Provider name changes between offer and confirmation, and stays inconsistent when the caller asks
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 2:55 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 2:55 (call.ogg, left channel)
 - **Rubric:** conversation
 - **Quote:** “Your appointment is set for Thursday, November fifth at two fifteen PM with doctor Dubey Hauser at Pivot Point Orthopedics.”
 - **What happened:** The provider was offered as 'Dudi Houser' at [2:35], but confirmed as 'Dubey Hauser' here. When the caller asked for the name to be repeated at [3:15], the agent said 'Dubey Hauser' again at [3:53] after an unclear reply at [3:33]. Our transcription may have mangled some of these names, but the caller asked twice because the name was unclear to them.
@@ -54,7 +54,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C6 · Medium · Talked over the caller and ended with 'You're all set' while the caller still asked for the time
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 3:33 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 3:33 (call.ogg, left channel)
 - **Rubric:** interruptions
 - **Quote:** “at two fifteen PM with doctor Dubey Hauser at pivot point or -- You're all set.”
 - **What happened:** The caller asked 'what time is it' at [3:33] and the agent had only read the date at [3:26]. The agent cut in mid-question, never gave a clear time, and closed the call. It then talked over the caller again at [3:39] ('This is a new...'), which was cut off.
@@ -63,7 +63,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C7 · Low · Repeats the opening greeting and profile question after a long silence
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 0:31 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 0:31 (call.ogg, left channel)
 - **Rubric:** conversation
 - **Quote:** “Welcome to Pivot Point Orthopedics. Would you like to create a demo patient profile today?”
 - **What happened:** The same opening question was asked at [0:08], then the silence at [0:22] ran 9.3 s, and the whole greeting was repeated at [0:31], followed by the name request at [0:40]. The caller had not yet answered.
@@ -72,7 +72,7 @@ Drafted by `soop review` with claude-haiku-5-5 on 2026-11-04 from transcript.txt
 
 ### C8 · Low · Long pause after a short 'one moment' while it prepares the next step
 
-- **Call:** recordings/02-new-patient-scheduling/transcript.txt at 1:13 (call.ogg, left channel)
+- **Call:** recordings/early/02-new-patient-scheduling/transcript.txt at 1:13 (call.ogg, left channel)
 - **Rubric:** latency
 - **Quote:** “One moment while I get the next step started.”
 - **What happened:** The clinic's silence before this line ran 9.7 s after the caller's details, as the SILENCES list shows at [1:03]. The caller then had to wait with no sign of progress before the next question.
