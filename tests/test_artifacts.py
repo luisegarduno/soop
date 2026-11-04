@@ -1,9 +1,9 @@
 """Transcript, latency and report assembly, checked against tests/fixtures/report.json.
 
-The fixture is a synthetic call (no call had been placed when it was written) serialized by the
-real livekit-agents 1.8.10 classes: `SessionReport.to_dict()` plus the `call` and `latency` keys
-`save_call` adds. `fixtures/transcript.txt` is its expected transcript, worked out by hand from
-the fixture's timestamps. Both are to be replaced by a trimmed real report after call 01.
+The fixture is call 01's real report.json (refill-controlled-substance, 3:29, the clinic hung
+up), trimmed to two events of each type; the chat history and every other key are as the call
+left them. `fixtures/transcript.txt` is that call's transcript, whose offsets were checked
+against the speech onsets on each channel of its call.ogg (all within a second).
 """
 
 import json
@@ -20,7 +20,7 @@ from soop.dialer import CallSpec
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PACIFIC = ZoneInfo("America/Los_Angeles")
-T0 = 1_793_829_725.0  # audio_recording_started_at in the fixture: 2026-11-04 14:02:05 PST
+T0 = 1_793_829_725.0  # recording start of the synthetic reports below: 2026-11-04 14:02:05 PST
 
 
 @pytest.fixture
@@ -76,8 +76,8 @@ def test_fixture_renders_to_the_expected_transcript(report):
 
 def test_header_names_call_scenario_start_duration_and_close(lines):
     assert lines[0] == (
-        "# call 01 · refill-controlled-substance · 2026-11-04 14:02 PST · 1:09 · "
-        "close: USER_INITIATED"
+        "# call 01 · refill-controlled-substance · 2026-11-03 18:42 PST · 3:29 · "
+        "close: PARTICIPANT_DISCONNECTED"
     )
     assert lines[1] == (
         "# audio: call.ogg — left channel = clinic agent (callee), "
@@ -88,29 +88,29 @@ def test_header_names_call_scenario_start_duration_and_close(lines):
 
 def test_clinic_is_the_user_and_the_patient_is_the_assistant(lines):
     labels = [line.split()[1] for line in lines[3:]]
-    assert labels == ["CLINIC", "PATIENT"] * 6
-    assert lines[3].startswith("[0:08] CLINIC   Thank you for calling Pivot Point Orthopedics.")
-    assert lines[4].startswith("[0:14] PATIENT  Hi, this is L G.")
+    # The clinic speaks twice in a row at 0:51 and 0:58 (a pause split its turn).
+    assert labels == ["CLINIC", "PATIENT"] * 2 + ["CLINIC"] + ["CLINIC", "PATIENT"] * 9
+    assert lines[3].startswith("[0:08] CLINIC   This call may be recorded for quality")
+    assert lines[4].startswith("[0:26] PATIENT  No, I don't think so.")
 
 
 def test_offsets_are_measured_from_the_start_of_the_recording(lines):
     offsets = [line[: line.index("]") + 1] for line in lines[3:]]
     assert offsets == [
-        "[0:08]", "[0:14]", "[0:19]", "[0:24]", "[0:27]", "[0:34]",
-        "[0:36]", "[0:42]", "[0:47]", "[0:56]", "[0:59]", "[1:05]",
+        "[0:08]", "[0:26]", "[0:32]", "[0:41]", "[0:51]", "[0:58]", "[1:02]", "[1:12]",
+        "[1:23]", "[1:32]", "[1:46]", "[1:59]", "[2:17]", "[2:28]", "[2:36]", "[2:39]",
+        "[2:48]", "[2:56]", "[3:06]", "[3:15]", "[3:18]", "[3:19]", "[3:26]",
     ]  # fmt: skip
 
 
 def test_interrupted_turn_is_marked(lines):
-    assert lines[8] == (
-        "[0:34] PATIENT  It's the oxycodone, five milligrams. I've been taking one   [interrupted]"
-    )
+    assert lines[23] == "[3:18] PATIENT  Okay, thank you. I'll   [interrupted]"
 
 
 def test_end_call_marks_the_goodbye_spoken_after_it(lines):
-    assert lines[-1] == (
-        "[1:05] PATIENT  No, that's everything. Thanks so much for your help, bye.   [end_call]"
-    )
+    # The clinic's goodbye recording, then end_call, then the patient's goodbye, cut off when
+    # the clinic hung up.
+    assert lines[-1] == "[3:26] PATIENT  Okay,   [interrupted] [end_call]"
     assert sum("[end_call]" in line for line in lines) == 1
 
 
@@ -178,11 +178,11 @@ def test_clock(seconds, shown):
 
 def test_latency_summary_takes_median_and_max_per_metric(report):
     assert latency_summary(report) == {
-        "turns": 6,
-        "e2e_latency": {"p50": 1.15, "max": 1.6},
-        "end_of_turn_delay": {"p50": 0.32, "max": 0.35},
-        "llm_node_ttft": {"p50": 0.565, "max": 0.71},
-        "tts_node_ttfb": {"p50": 0.09, "max": 0.1},
+        "turns": 11,
+        "e2e_latency": {"p50": 1.343, "max": 3.145},
+        "end_of_turn_delay": {"p50": 0.201, "max": 0.256},
+        "llm_node_ttft": {"p50": 1.003, "max": 1.952},
+        "tts_node_ttfb": {"p50": 0.263, "max": 0.389},
     }
     assert latency_summary(report) == report["latency"]
 
