@@ -1,0 +1,39 @@
+[project]
+name = "soop"
+version = "0.1.0"
+description = "An outbound patient-simulator voice bot that calls a clinic's AI phone agent to find bugs"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Luis Garduno" }]
+requires-python = ">=3.12"
+dependencies = [
+    "livekit-agents[anthropic,assemblyai,cartesia,deepgram,inworld]~=1.8",
+    "python-dotenv>=1.0",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+soop = "soop.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.14,<0.9.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
