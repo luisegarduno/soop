@@ -424,7 +424,8 @@ wording, speaking rate, model) and which metric or transcript line moved.
   lookup, and the drug name ("It's oxycodone") at 2:48. The text-mode test never reached a later
   turn, so it could not catch this; "reveal only when asked" needs firmer wording.
 - **The call ended on the clinic's side:** "transferring you" at 3:15 led to a goodbye
-  recording and a hangup while the bot was mid-sentence; `end_call` was never needed.
+  recording. The bot answered it with `end_call` at 3:25, and the clinic hung up one word into
+  the bot's goodbye ("Okay,"), so the close reason is `PARTICIPANT_DISCONNECTED`.
 - **Latency:** end-to-end p50 1.34 s, max 3.15 s. The LLM's first token dominates (p50 1.00 s,
   max 1.95 s), against 0.50–0.64 s in text mode, so the 1.88 s text-mode run was not a one-off.
   End-of-turn delay p50 0.20 s; TTS first byte p50 0.26 s.
