@@ -102,13 +102,13 @@ def next_call_id(recordings_dir: Path) -> str:
     one level down (such as recordings/early/NN-...) count too, so an id is never reused.
     """
     found = call_dirs(recordings_dir)
-    return f"{(_call_number(found[-1]) if found else 0) + 1:02d}"
+    return f"{(call_number(found[-1]) if found else 0) + 1:02d}"
 
 
 def call_id_taken(recordings_dir: Path, call_id: str) -> Path | None:
     """The existing directory that already uses `call_id`, if any."""
     for directory in call_dirs(recordings_dir):
-        if _call_number(directory) == int(call_id):
+        if call_number(directory) == int(call_id):
             return directory
     return None
 
@@ -126,10 +126,11 @@ def call_dirs(recordings_dir: Path) -> list[Path]:
             found.append(entry)
         else:  # a grouping directory such as early/
             found.extend(d for d in entry.iterdir() if d.is_dir() and _CALL_DIR.fullmatch(d.name))
-    return sorted(found, key=_call_number)
+    return sorted(found, key=call_number)
 
 
-def _call_number(directory: Path) -> int:
+def call_number(directory: Path) -> int:
+    """The NN of a call directory recordings/NN-<scenario>/, as a number."""
     return int(_CALL_DIR.fullmatch(directory.name)["call_id"])
 
 

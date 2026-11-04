@@ -8,13 +8,18 @@ soop dial <scenario> [--call-id NN] [--mp3]  ... one call through it from a seco
 soop review <call ...> | --all               candidate findings.md next to each recording,
                                              then recordings/findings_overall.md across calls
 soop review --overall                        only the findings_overall.md, from what is on disk
+soop latency [call ...]                      the patient's reply latency, one row per call
+
+A call is named by its number (08), a range of numbers (07-18) or its directory.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -27,7 +32,7 @@ from pathlib import Path
 
 from livekit import api
 
-from . import artifacts, config, dialer, scenarios
+from . import artifacts, config, dialer, latency, scenarios
 from .dialer import CallResult, CallSpec, DialerError
 from .review import (
     BUG_REPORT,
@@ -41,6 +46,10 @@ from .review import (
 )
 from .scenarios import Scenario, ScenarioError
 
+CALL_HELP = (
+    "a call's number (08), a range of numbers (07-18) or its directory "
+    "(recordings/08-schedule-sunday-10am)"
+)
 WORKER_FILE = Path(__file__).with_name("worker.py")
 WORKER_READY_TIMEOUT_S = 60.0  # spawn, import the plugins, register with LiveKit
 WORKER_STOP_TIMEOUT_S = 30.0
@@ -87,18 +96,17 @@ def main(argv: list[str] | None = None) -> int:
     sub = commands.add_parser(
         "review", help="draft candidate findings for calls into findings.md (not verified)"
     )
-    sub.add_argument(
-        "calls",
-        nargs="*",
-        metavar="call",
-        help="a call's directory, e.g. recordings/08-schedule-sunday-10am, or its number, 08",
-    )
+    sub.add_argument("calls", nargs="*", metavar="call", help=CALL_HELP)
     sub.add_argument("--all", dest="all_calls", action="store_true", help="every recorded call")
     sub.add_argument(
         "--overall",
         action="store_true",
         help=f"review no call; only regroup the {FINDINGS} files on disk into {OVERALL}",
     )
+    sub = commands.add_parser(
+        "latency", help="the patient bot's reply latency, one row per call (from report.json)"
+    )
+    sub.add_argument("calls", nargs="*", metavar="call", help=f"{CALL_HELP} (default: every call)")
 
     args = parser.parse_args(argv)
     if args.command == "check":
@@ -115,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
         if bool(args.calls) + args.all_calls + args.overall != 1:
             parser.error("review: name the calls to review, or pass --all or --overall")
         return review(args.calls, all_calls=args.all_calls, overall_only=args.overall)
+    if args.command == "latency":
+        return latency_table(args.calls)
     parser.error(f"unknown command {args.command!r}")
     return 2  # parser.error exits; this keeps the return type honest
 
@@ -421,7 +431,7 @@ def review(names: list[str], *, all_calls: bool, overall_only: bool = False) -> 
     recordings = config.Settings.recordings_dir
     every_call = dialer.call_dirs(recordings)
     try:
-        targets = [_call_dir(recordings, name) for name in names]
+        targets = _named_calls(recordings, names)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -472,6 +482,27 @@ def _review_each(targets: list[Path], every_call: list[Path], model: str) -> boo
     return len(done) == len(results)
 
 
+_CALL_RANGE = re.compile(r"(?P<first>[0-9]+)-(?P<last>[0-9]+)")
+
+
+def _named_calls(recordings: Path, names: list[str]) -> list[Path]:
+    """The call directories `names` refer to, in the order given; a range such as "07-18"
+    expands to every call numbered from 07 to 18, early ones included, in call order."""
+    found: list[Path] = []
+    for name in names:
+        if span := _CALL_RANGE.fullmatch(name):
+            first, last = int(span["first"]), int(span["last"])
+            calls = [
+                d for d in dialer.call_dirs(recordings) if first <= dialer.call_number(d) <= last
+            ]
+            if not calls:
+                raise ValueError(f"no call numbered {name} under {recordings}/")
+            found += calls
+        else:
+            found.append(_call_dir(recordings, name))
+    return list(dict.fromkeys(found))
+
+
 def _call_dir(recordings: Path, name: str) -> Path:
     """A call named by its number ("08") or by its directory."""
     if name.isdigit():
@@ -495,6 +526,46 @@ def _print_review(result: ReviewResult) -> None:
         f"{result.call_dir / FINDINGS}",
         flush=True,
     )
+
+
+# --- soop latency ---
+
+
+def latency_table(names: list[str]) -> int:
+    """One row per call from its report.json, then every turn of those calls pooled: the
+    table the iteration log quotes before and after a change. Reads files only."""
+    recordings = config.Settings.recordings_dir
+    try:
+        targets = _named_calls(recordings, names) if names else dialer.call_dirs(recordings)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    if not targets:
+        print(f"error: no calls under {recordings}/", file=sys.stderr)
+        return 2
+
+    rows: list[latency.Row] = []
+    reports: list[dict] = []
+    for call_dir in targets:
+        try:
+            report = json.loads((call_dir / artifacts.REPORT).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"warning: {call_dir.name} left out: {e}", file=sys.stderr)
+            continue
+        reports.append(report)
+        rows.append(latency.call_row(report, group=_group(recordings, call_dir)))
+    print(latency.render_table(rows, latency.pooled_row(reports) if reports else None))
+    print(
+        "\nseconds · e2e: the clinic stops talking → the patient starts · eot: end of turn "
+        "committed · llm: first token · tts: first audio · last row: every turn pooled"
+    )
+    return 0 if len(reports) == len(targets) else 1
+
+
+def _group(recordings: Path, call_dir: Path) -> str | None:
+    """The grouping directory a call was moved into ("early"), or None for recordings/NN-…/."""
+    parent = call_dir.resolve().parent
+    return None if parent == recordings.resolve() else parent.name
 
 
 # --- The spawned worker ---

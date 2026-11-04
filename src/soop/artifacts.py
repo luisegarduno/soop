@@ -264,20 +264,36 @@ def clock(seconds: float) -> str:
 
 def latency_summary(report: dict[str, Any]) -> dict[str, Any]:
     """Median and worst case of each per-turn latency in seconds; `turns` counts patient replies."""
-    messages = [
+    summary: dict[str, Any] = {"turns": patient_turns(report)}
+    for name in LATENCY_METRICS:
+        summary[name] = p50_max(turn_values(report, name))
+    return summary
+
+
+def patient_turns(report: dict[str, Any]) -> int:
+    return sum(1 for m in _messages(report) if m.get("role") == "assistant")
+
+
+def turn_values(report: dict[str, Any], name: str) -> list[float]:
+    """Every turn's value of one of LATENCY_METRICS, in seconds, in conversation order."""
+    role = LATENCY_METRICS[name]
+    return [
+        m["metrics"][name]
+        for m in _messages(report)
+        if m.get("role") == role and name in m.get("metrics", {})
+    ]
+
+
+def p50_max(values: list[float]) -> dict[str, float | None]:
+    return {
+        "p50": round(median(values), 3) if values else None,
+        "max": round(max(values), 3) if values else None,
+    }
+
+
+def _messages(report: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
         item
         for item in report.get("chat_history", {}).get("items", [])
         if item.get("type") == "message"
     ]
-    summary: dict[str, Any] = {"turns": sum(1 for m in messages if m.get("role") == "assistant")}
-    for name, role in LATENCY_METRICS.items():
-        values = [
-            m["metrics"][name]
-            for m in messages
-            if m.get("role") == role and name in m.get("metrics", {})
-        ]
-        summary[name] = {
-            "p50": round(median(values), 3) if values else None,
-            "max": round(max(values), 3) if values else None,
-        }
-    return summary
