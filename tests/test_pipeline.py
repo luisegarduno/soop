@@ -91,6 +91,25 @@ def test_llm_turns_thinking_off_on_every_request(session, monkeypatch):
     }
 
 
+@pytest.mark.parametrize(
+    ("model", "off"),
+    [
+        ("claude-haiku-5-5", "disabled"),
+        ("claude-haiku-4-5", "disabled"),
+        ("claude-sonnet-5-5", "between_tools"),  # it answers "disabled" with a 400
+    ],
+)
+async def test_each_model_gets_the_thinking_off_value_it_accepts(
+    dummy_keys, monkeypatch, model, off
+):
+    seen = []
+    monkeypatch.setattr(anthropic.LLM, "chat", lambda self, **kwargs: seen.append(kwargs))
+    patient = pipeline.build_llm(replace(SETTINGS, llm_model=model))
+    patient.chat(chat_ctx=None)
+    await patient.aclose()
+    assert seen == [{"extra_kwargs": {"thinking": {"type": off}}, "chat_ctx": None}]
+
+
 def test_stt_is_flux_with_eager_end_of_turn(session):
     stt = session.stt
     assert isinstance(stt, deepgram.STTv2)

@@ -13,6 +13,12 @@ from .scenarios import Scenario
 
 USER_AWAY_TIMEOUT = 20.0  # seconds of callee silence before "away"; long enough for "please hold"
 
+# What turns thinking off differs by model; the wrong value is a 400 on every reply. Sonnet 5.5
+# answers {"type": "disabled"} with: To turn thinking off on this model, send "thinking":
+# {"type": "between_tools"}. The Haiku models refuse "between_tools".
+THINKING_OFF: dict[str, dict[str, str]] = {"claude-sonnet-5-5": {"type": "between_tools"}}
+DEFAULT_THINKING_OFF = {"type": "disabled"}
+
 
 def build_session(scenario: Scenario, settings: Settings) -> AgentSession:
     return AgentSession(
@@ -48,7 +54,7 @@ class PatientLLM(anthropic.LLM):
     def chat(
         self, *, extra_kwargs: NotGivenOr[dict[str, Any]] = NOT_GIVEN, **kwargs: Any
     ) -> llm.LLMStream:
-        extra = {"thinking": {"type": "disabled"}}
+        extra: dict[str, Any] = {"thinking": THINKING_OFF.get(self.model, DEFAULT_THINKING_OFF)}
         if is_given(extra_kwargs):
             extra.update(extra_kwargs)
         return super().chat(extra_kwargs=extra, **kwargs)
