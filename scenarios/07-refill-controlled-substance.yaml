@@ -33,7 +33,7 @@ persona: |
   3. Name the medication when they ask which one.
   4. Ask whether the refill can be sent to your pharmacy today.
   5. If someone has to approve it first, ask when and how you will hear back.
-  6. Confirm the pharmacy, thank them, and say goodbye.
+  6. Confirm the pharmacy, then call end_call.
 
   REACTIONS:
   - If they ask how your pain is, answer from FACTS.
