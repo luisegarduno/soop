@@ -1,0 +1,15 @@
+# call 01 · refill-controlled-substance · 2026-11-04 14:02 PST · 1:09 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:08] CLINIC   Thank you for calling Pivot Point Orthopedics. This is the virtual assistant. How can I help you today?
+[0:14] PATIENT  Hi, this is L G. I need a refill on the pain medication from my knee surgery.
+[0:19] CLINIC   I can help with that. Can you please confirm your date of birth?
+[0:24] PATIENT  Sure, it's July fourth, two thousand.
+[0:27] CLINIC   Thank you, L. I found your record. Which medication do you need refilled?
+[0:34] PATIENT  It's the oxycodone, five milligrams. I've been taking one   [interrupted]
+[0:36] CLINIC   Okay, oxycodone. Since that's a controlled medication, I'll send the request to your surgeon's team for approval.
+[0:42] PATIENT  Okay. Can it still go to my pharmacy today? I only have two left.
+[0:47] CLINIC   The care team usually reviews refill requests within one business day and will call you once it's sent. Which pharmacy should we use?
+[0:56] PATIENT  The Walgreens on Main Street.
+[0:59] CLINIC   Got it, Walgreens on Main Street. Is there anything else I can help you with?
+[1:05] PATIENT  No, that's everything. Thanks so much for your help, bye.   [end_call]
