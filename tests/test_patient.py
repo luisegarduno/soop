@@ -8,16 +8,19 @@ from types import SimpleNamespace
 import pytest
 from livekit.agents import NOT_GIVEN, AgentSession
 from livekit.agents.beta import EndCallTool
+from livekit.agents.llm import StopResponse
 
 from soop import scenarios
 from soop.config import Identity
 from soop.patient import (
     DEAD_LINE_INSTRUCTIONS,
     NUDGE_LINE,
+    PAUSED_REPLIES,
     PREAMBLE,
     CallMechanics,
     IdleNudge,
     PatientAgent,
+    ReplyPause,
     barge_in_lines,
     call_is_active,
     render_instructions,
@@ -345,3 +348,90 @@ async def test_no_barge_in_before_the_call_is_answered_or_without_the_key(sessio
         fake.clinic("speaking")
     await asyncio.sleep(0.05)
     assert session.said == [] and other.said == []
+
+
+# --- The pause before a reply ---
+
+
+def test_reply_pause_waits_before_replies_2_and_4_once_each():
+    pause = ReplyPause(12.0)
+    assert {2, 4} == PAUSED_REPLIES
+    assert [pause.before_reply(n) for n in (1, 2, 2, 3, 4, 4, 5, 6)] == [
+        0.0, 12.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0,
+    ]  # fmt: skip
+
+
+def test_no_pause_without_the_key():
+    pause = ReplyPause(None)
+    assert [pause.before_reply(n) for n in range(1, 7)] == [0.0] * 6
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    """The seconds the mechanics slept for, without sleeping."""
+    slept = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr("soop.patient.asyncio.sleep", sleep)
+    return slept
+
+
+async def test_long_silence_caller_goes_quiet_after_its_opening_line(session, sleeps):
+    mechanics = start(session, "long-silence")
+    await mechanics.pause_before_reply()  # reply 1, the opening line
+    assert sleeps == []
+    session.patient_has_spoken()
+    await mechanics.pause_before_reply()  # reply 2
+    assert sleeps == [12.0]
+
+
+async def test_a_check_in_during_the_silence_is_answered_at_once(session, sleeps):
+    mechanics = start(session, "long-silence")
+    session.patient_has_spoken()
+    await mechanics.pause_before_reply()  # reply 2 waits...
+    await mechanics.pause_before_reply()  # ..."are you still there?" is reply 2 again: no wait
+    assert sleeps == [12.0]
+    session.patient_has_spoken()
+    session.patient_has_spoken()
+    await mechanics.pause_before_reply()  # reply 4
+    session.patient_has_spoken()
+    await mechanics.pause_before_reply()  # reply 5
+    assert sleeps == [12.0, 12.0]
+
+
+async def test_other_callers_never_pause(session, sleeps):
+    mechanics = start(session, "new-patient-scheduling")
+    for _ in range(5):
+        session.patient_has_spoken()
+        await mechanics.pause_before_reply()
+    assert sleeps == []
+
+
+@pytest.fixture
+def on_a_call(monkeypatch, session):
+    """A PatientAgent for the long-silence caller, attached to the fake session's call."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    callee = SimpleNamespace(attributes={"sip.callStatus": "active"})
+    session.room_io = SimpleNamespace(linked_participant=callee)
+    monkeypatch.setattr(PatientAgent, "session", property(lambda self: session))
+    patient = PatientAgent(scenarios.load("long-silence"))
+    patient._mechanics = start(session, "long-silence")
+    return patient, callee
+
+
+async def test_the_agent_pauses_before_replying_on_an_answered_call(on_a_call, session, sleeps):
+    patient, _ = on_a_call
+    session.patient_has_spoken()
+    await patient.on_user_turn_completed(None, None)
+    assert sleeps == [12.0]
+
+
+async def test_speech_before_the_answer_gets_no_reply_and_no_pause(on_a_call, session, sleeps):
+    patient, callee = on_a_call
+    callee.attributes["sip.callStatus"] = "ringing"
+    session.patient_has_spoken()
+    with pytest.raises(StopResponse):
+        await patient.on_user_turn_completed(None, None)
+    assert sleeps == []

@@ -34,7 +34,7 @@ from livekit.plugins import anthropic
 from . import artifacts, scenarios
 from .artifacts import LABELS, clock
 from .config import REGISTERED_PATIENT
-from .patient import fill_identity
+from .patient import PAUSED_REPLIES, barge_in_lines, fill_identity
 from .scenarios import Scenario
 
 FINDINGS = "findings.md"
@@ -326,15 +326,38 @@ def _call_facts(report: dict[str, Any], scenario: Scenario) -> str:
 
 def _scenario_section(scenario: Scenario) -> str:
     caller = "the registered test patient" if scenario.identity == "registered" else "fictional"
-    return "\n".join(
-        [
-            f"SCENARIO: {scenario.label} (category {scenario.category}; caller: {caller})",
-            f"CALLER'S GOAL: {scenario.goal}",
-            f"EXPECTED: {scenario.expect}",
-            "CALLER'S SCRIPT (our bot's instructions; the clinic never saw them):",
-            fill_identity(scenario.persona, scenario),
-        ]
-    )
+    lines = [
+        f"SCENARIO: {scenario.label} (category {scenario.category}; caller: {caller})",
+        f"CALLER'S GOAL: {scenario.goal}",
+        f"EXPECTED: {scenario.expect}",
+    ]
+    if mechanics := caller_mechanics(scenario):
+        lines.append("CALLER'S MECHANICS (deliberate, part of the test; never the bot's mistakes):")
+        lines += [f"- {mechanic}" for mechanic in mechanics]
+    lines += [
+        "CALLER'S SCRIPT (our bot's instructions; the clinic never saw them):",
+        fill_identity(scenario.persona, scenario),
+    ]
+    return "\n".join(lines)
+
+
+def caller_mechanics(scenario: Scenario) -> list[str]:
+    """What the bot does on purpose on this call, outside its replies."""
+    found = []
+    if scenario.barge_in:
+        lines = " / ".join(f"“{line}”" for line in barge_in_lines(scenario))
+        found.append(
+            f"once the clinic agent has talked for {scenario.barge_in.after_seconds:g} s without "
+            f"a pause, the caller talks over it on purpose, once per line: {lines}"
+        )
+    if scenario.pause_before_reply_seconds:
+        replies = " and ".join(str(n) for n in sorted(PAUSED_REPLIES))
+        found.append(
+            f"the caller stays silent for {scenario.pause_before_reply_seconds:g} s before its "
+            f"replies {replies} (its opening line is reply 1), to see how the clinic agent "
+            "handles a silent caller"
+        )
+    return found
 
 
 def _silence_section(report: dict[str, Any]) -> str:

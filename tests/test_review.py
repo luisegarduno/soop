@@ -185,6 +185,33 @@ def test_prompt_shows_the_script_with_the_test_identity_filled_in(report, transc
     assert "{name}" not in prompt and "{dob}" not in prompt
 
 
+def test_prompt_names_no_mechanics_for_a_plain_caller(report, transcript, scenario):
+    assert "CALLER'S MECHANICS" not in build_prompt(transcript, scenario, report)
+
+
+@pytest.mark.parametrize(
+    ("scenario_id", "mechanic"),
+    [
+        (
+            "long-silence",
+            "- the caller stays silent for 12 s before its replies 2 and 4 (its opening line is "
+            "reply 1), to see how the clinic agent handles a silent caller\n",
+        ),
+        (
+            "barge-in",
+            "- once the clinic agent has talked for 1.5 s without a pause, the caller talks over "
+            "it on purpose, once per line: “Sorry to cut in, I'm on a quick break at work.”\n",
+        ),
+    ],
+)
+def test_prompt_says_what_the_caller_does_on_purpose(report, transcript, scenario_id, mechanic):
+    # So the review does not draft a deliberate silence or cut-in as our bot's mistake (call 17's
+    # review called the barge-in line unprovoked).
+    prompt = build_prompt(transcript, scenarios.load(scenario_id), report)
+    heading = "CALLER'S MECHANICS (deliberate, part of the test; never the bot's mistakes):\n"
+    assert heading + mechanic + "CALLER'S SCRIPT" in prompt
+
+
 def test_prompt_quotes_the_patient_latency_from_the_report(report, transcript, scenario):
     prompt = build_prompt(transcript, scenario, report)
     assert (

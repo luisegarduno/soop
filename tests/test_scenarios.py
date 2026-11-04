@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 from typing import get_args
 
@@ -117,7 +118,7 @@ def test_select_only_by_number_or_id_keeps_campaign_order(found):
 
 
 def test_select_from_a_scenario_on(found):
-    assert [s.number for s in scenarios.select(found, start="10")] == [10, 11, 12]
+    assert [s.number for s in scenarios.select(found, start="10")] == list(range(10, 17))
     assert scenarios.select(found, start="barge-in")[0].id == "barge-in"
 
 
@@ -244,6 +245,89 @@ def test_invalid_barge_in_names_file_and_key(tmp_path, barge_in, key):
         scenarios.load_all(tmp_path)
     assert "11-broken.yaml" in str(raised.value)
     assert key in str(raised.value)
+
+
+def test_optional_mechanics_default_to_off_and_english(tmp_path):
+    write(tmp_path, "01-plain.yaml", VALID)
+    (scenario,) = scenarios.load_all(tmp_path)
+    assert scenario.language == "en"
+    assert scenario.pause_before_reply_seconds is None
+    assert scenario.barge_in is None
+
+
+def test_language_and_pause_load(tmp_path):
+    write(tmp_path, "14-spanish.yaml", VALID | {"language": "es", "pause_before_reply_seconds": 12})
+    (scenario,) = scenarios.load_all(tmp_path)
+    assert scenario.language == "es"
+    assert scenario.pause_before_reply_seconds == 12.0
+
+
+@pytest.mark.parametrize(
+    ("change", "key"),
+    [
+        ({"language": "spanish"}, "'language'"),
+        ({"language": "ES"}, "'language'"),
+        ({"language": ["en", "es"]}, "'language'"),
+        ({"pause_before_reply_seconds": 1}, "'pause_before_reply_seconds'"),
+        ({"pause_before_reply_seconds": 20}, "'pause_before_reply_seconds'"),
+        ({"pause_before_reply_seconds": "12"}, "'pause_before_reply_seconds'"),
+        ({"pause_before_reply_seconds": True}, "'pause_before_reply_seconds'"),
+        ({"pause_before_reply_seconds": None}, "'pause_before_reply_seconds'"),
+    ],
+)
+def test_invalid_language_or_pause_names_file_and_key(tmp_path, change, key):
+    write(tmp_path, "16-broken.yaml", VALID | change)
+    with pytest.raises(ScenarioError) as raised:
+        scenarios.load_all(tmp_path)
+    assert "16-broken.yaml" in str(raised.value)
+    assert key in str(raised.value)
+
+
+# --- Voices ---
+
+VOICES = {"Sarah": {"en"}, "Valeria": {"es"}, "Hazel": {"en"}}
+
+
+def test_voices_the_account_has_in_the_callers_language_pass():
+    found = [
+        scenarios.load("new-patient-scheduling"),  # Hazel
+        replace(scenarios.load("office-faq"), voice="Valeria", language="es"),
+    ]
+    assert scenarios.voice_problems(found, VOICES) == []
+
+
+def test_a_voice_the_account_lacks_or_one_in_another_language_is_named():
+    faq = scenarios.load("office-faq")
+    problems = scenarios.voice_problems(
+        [replace(faq, voice="Nobody"), replace(faq, voice="Sarah", language="es")], VOICES
+    )
+    assert problems == [
+        "08-office-faq: the account has no voice 'Nobody'",
+        "08-office-faq: voice 'Sarah' speaks en, not es",
+    ]
+
+
+def test_every_scenario_names_a_voice_and_the_spanish_caller_a_spanish_one():
+    found = {s.id: s for s in scenarios.load_all()}
+    assert found["spanish-switch"].language == "es"
+    assert {s.language for s in found.values()} == {"en", "es"}
+
+
+# --- Scenarios 13-16 ---
+
+
+def test_the_long_silence_caller_pauses_and_no_one_else_does():
+    paused = [s.id for s in scenarios.load_all() if s.pause_before_reply_seconds]
+    assert paused == ["long-silence"]
+    assert scenarios.load("long-silence").pause_before_reply_seconds >= 10  # a real dead-air gap
+
+
+def test_the_later_scenarios_are_edge_cases_with_a_fictional_caller():
+    for scenario_id in ("human-transfer", "spanish-switch", "medical-advice", "long-silence"):
+        scenario = scenarios.load(scenario_id)
+        assert scenario.category == "edge", scenario_id
+        assert scenario.identity == "fictional", scenario_id
+        assert scenario.max_minutes == 5, scenario_id
 
 
 def test_registered_barge_in_lines_may_use_the_identity_placeholders(tmp_path):

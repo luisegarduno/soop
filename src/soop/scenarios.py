@@ -2,14 +2,15 @@
 
 A scenario file is the whole description of a call: LiveKit's simulation persona block kept
 verbatim under `persona:` (PERSONA / OPENING LINE / FACTS / DO, IN ORDER / REACTIONS /
-HIDDEN TRUTH), call-level keys, and the optional `barge_in` mechanic. Every validation error
-names the file and the key. NN is the scenario's place in a campaign.
+HIDDEN TRUTH), call-level keys, and the optional mechanics `barge_in` and
+`pause_before_reply_seconds`. Every validation error names the file and the key. NN is the
+scenario's place in a campaign.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -28,11 +29,18 @@ NAME_PLACEHOLDER = "{name}"
 DOB_PLACEHOLDER = "{dob}"
 
 BARGE_IN_SECONDS = (0.5, 10.0)  # how long the clinic agent may talk before the patient cuts in
+# How long the patient may stay quiet before a reply. The upper bound stays under the session's
+# 20 s user_away_timeout, or the patient's own silence would set off its "are you still there?".
+PAUSE_SECONDS = (2.0, 15.0)
+DEFAULT_LANGUAGE = "en"
 
 _FILE_NAME = re.compile(r"(?P<number>[0-9]{2})-(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)")
+_LANGUAGE = re.compile(r"[a-z]{2}")  # ISO 639-1, as Inworld lists a voice's languages
 _TEXT_KEYS = ("label", "goal", "expect", "voice", "persona")
 _REQUIRED_KEYS = (*_TEXT_KEYS, "category", "identity")
-_KNOWN_KEYS = frozenset((*_REQUIRED_KEYS, "max_minutes", "barge_in"))
+_KNOWN_KEYS = frozenset(
+    (*_REQUIRED_KEYS, "max_minutes", "language", "barge_in", "pause_before_reply_seconds")
+)
 _BARGE_IN_KEYS = frozenset(("after_seconds", "lines"))
 
 
@@ -61,7 +69,14 @@ class Scenario:
     voice: str  # Inworld voice name, so callers do not all sound alike
     persona: str  # PERSONA / OPENING LINE / FACTS / DO, IN ORDER / REACTIONS / HIDDEN TRUTH
     max_minutes: int = 4
+    # The caller's own language (ISO 639-1). The voice must speak it; a caller who is not an
+    # English speaker is transcribed with a multilingual model, since the clinic answers in
+    # English until it switches.
+    language: str = DEFAULT_LANGUAGE
     barge_in: BargeIn | None = None
+    # The patient stays quiet this long before some of its replies (patient.PAUSED_REPLIES),
+    # to see what the clinic agent does with a silent caller.
+    pause_before_reply_seconds: float | None = None
 
 
 def load(scenario_id: str, directory: Path = SCENARIOS_DIR) -> Scenario:
@@ -173,11 +188,24 @@ def _parse(path: Path) -> Scenario:
     if identity == "registered" and NAME_PLACEHOLDER not in persona:
         raise fail(f"key 'persona' must use {NAME_PLACEHOLDER} when identity is registered")
 
+    language = data.get("language", DEFAULT_LANGUAGE)
+    if not isinstance(language, str) or not _LANGUAGE.fullmatch(language):
+        raise fail("key 'language' must be a two-letter language code such as en or es")
+
     barge_in = _barge_in(data["barge_in"], fail) if "barge_in" in data else None
     if barge_in and identity == "fictional" and any(map(_uses_identity, barge_in.lines)):
         raise fail(
             f"key 'barge_in.lines' uses {NAME_PLACEHOLDER} or {DOB_PLACEHOLDER}, "
             "which only identity: registered fills in"
+        )
+
+    pause = data.get("pause_before_reply_seconds")
+    low, high = PAUSE_SECONDS
+    if "pause_before_reply_seconds" in data and (
+        type(pause) not in (int, float) or not low <= pause <= high
+    ):
+        raise fail(
+            f"key 'pause_before_reply_seconds' must be a number of seconds from {low:g} to {high:g}"
         )
 
     name = _name_parts(path)
@@ -192,8 +220,27 @@ def _parse(path: Path) -> Scenario:
         voice=data["voice"].strip(),
         persona=persona,
         max_minutes=max_minutes,
+        language=language,
         barge_in=barge_in,
+        pause_before_reply_seconds=float(pause) if pause is not None else None,
     )
+
+
+def voice_problems(found: Iterable[Scenario], voices: Mapping[str, Iterable[str]]) -> list[str]:
+    """What is wrong with the scenarios' voices, given the TTS account's voices and the
+    languages each speaks: a voice the account does not have, or one that does not speak the
+    scenario's language. Empty when every scenario can be voiced."""
+    problems = []
+    for scenario in found:
+        where = f"{scenario.number:02d}-{scenario.id}"
+        if scenario.voice not in voices:
+            problems.append(f"{where}: the account has no voice {scenario.voice!r}")
+        elif scenario.language not in (speaks := sorted(voices[scenario.voice])):
+            problems.append(
+                f"{where}: voice {scenario.voice!r} speaks {', '.join(speaks) or 'nothing listed'}"
+                f", not {scenario.language}"
+            )
+    return problems
 
 
 def _barge_in(value: Any, fail: Callable[[str], ScenarioError]) -> BargeIn:

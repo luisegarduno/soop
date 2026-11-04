@@ -195,6 +195,7 @@ def check(*, mp3: bool = False) -> int:
         report("FAIL", "scenarios", str(e))
     else:
         report("ok", "scenarios", f"{len(found)} valid: {', '.join(s.id for s in found)}")
+        _check_voices(found, report)
 
     if mp3:
         if shutil.which("ffmpeg"):
@@ -203,6 +204,29 @@ def check(*, mp3: bool = False) -> int:
             report("FAIL", "ffmpeg", "not on PATH; --mp3 needs it")
 
     return 1 if failures else 0
+
+
+def _check_voices(found: list[Scenario], report: Callable[[str, str, str], None]) -> None:
+    """Every scenario's voice is one the Inworld account has and speaks its caller's language.
+    Asks Inworld for its voice list, so it runs only when Inworld is the TTS and has a key."""
+    if (os.environ.get("TTS_PROVIDER", "").strip() or "inworld") != "inworld":
+        return  # Cartesia keeps its default voice (pipeline.build_tts)
+    if config.missing_env(("INWORLD_API_KEY",)):
+        return  # already reported as a missing variable
+    from . import pipeline  # imports every provider plugin; only this check needs them
+
+    try:
+        voices = asyncio.run(pipeline.inworld_voices())
+    except Exception as e:  # the network, a bad key: either way the voices are unconfirmed
+        report("FAIL", "voices", f"could not list the Inworld account's voices: {e}")
+        return
+    if problems := scenarios.voice_problems(found, voices):
+        for problem in problems:
+            report("FAIL", "voices", problem)
+        return
+    others = sorted({f"{s.voice} ({s.language})" for s in found if s.language != "en"})
+    detail = f"{len({s.voice for s in found})} voices, all in the Inworld account"
+    report("ok", "voices", detail + (f"; non-English: {', '.join(others)}" if others else ""))
 
 
 # --- soop worker ---

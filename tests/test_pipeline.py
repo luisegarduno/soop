@@ -67,7 +67,12 @@ def test_clinic_is_still_transcribed_while_the_patient_talks_over_it(session):
 
 def test_preemptive_generation_and_away_timeout(session):
     assert session.options.preemptive_generation["enabled"] is True
+    assert session.options.preemptive_generation["preemptive_tts"] is False  # tried, put back
     assert session.options.user_away_timeout == 20.0
+
+
+def test_a_patients_own_pause_never_reads_as_the_clinic_going_away():
+    assert scenarios.PAUSE_SECONDS[1] < pipeline.USER_AWAY_TIMEOUT
 
 
 def test_llm_is_claude_without_temperature(session):
@@ -115,6 +120,17 @@ def test_stt_is_flux_with_eager_end_of_turn(session):
     assert isinstance(stt, deepgram.STTv2)
     assert stt.model == "flux-general-en"
     assert (stt._opts.eot_threshold, stt._opts.eager_eot_threshold) == (0.8, 0.5)
+    assert stt._opts.language_hint == []
+
+
+async def test_a_caller_in_another_language_is_heard_by_multilingual_flux(dummy_keys, scenario):
+    session = pipeline.build_session(replace(scenario, language="es"), SETTINGS)
+    try:
+        assert session.stt.model == "flux-general-multi"
+        assert session.stt._opts.language_hint == ["en", "es"]  # the clinic opens in English
+        assert session.stt._opts.eager_eot_threshold == 0.5
+    finally:
+        await close(session)
 
 
 def test_tts_is_inworld_in_the_scenario_voice(session, scenario):

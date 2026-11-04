@@ -4,14 +4,26 @@ from __future__ import annotations
 
 from typing import Any
 
+import aiohttp
 from livekit.agents import NOT_GIVEN, AgentSession, NotGivenOr, TurnHandlingOptions, llm, stt, tts
 from livekit.agents.utils import is_given
 from livekit.plugins import anthropic, assemblyai, cartesia, deepgram, inworld
 
 from .config import Settings
-from .scenarios import Scenario
+from .scenarios import DEFAULT_LANGUAGE, Scenario
 
 USER_AWAY_TIMEOUT = 20.0  # seconds of callee silence before "away"; long enough for "please hold"
+
+# Flux's end-of-turn thresholds. EndOfTurn at 0.8 (its default is 0.7): a reply into the clinic
+# agent's mid-sentence pause sounds robotic, so the end of a turn has to be fairly sure.
+# EagerEndOfTurn at 0.5 starts drafting the reply early. 0.4 was tried on calls 19-28 and put
+# back: drafts per reply rose from 2.35 to 2.96 and the share of replies with a head start fell
+# from 48% to 28%, because more drafts were thrown away (iteration log, 2026-11-04).
+EOT_THRESHOLD = 0.8
+EAGER_EOT_THRESHOLD = 0.5
+MIN_ENDPOINTING_DELAY = 0.2  # added after Flux's EndOfTurn; max_delay has no effect in this mode
+
+INWORLD_MODEL = "inworld-tts-2-flash"
 
 # What turns thinking off differs by model; the wrong value is a 400 on every reply. Sonnet 5.5
 # answers {"type": "disabled"} with: To turn thinking off on this model, send "thinking":
@@ -22,7 +34,7 @@ DEFAULT_THINKING_OFF = {"type": "disabled"}
 
 def build_session(scenario: Scenario, settings: Settings) -> AgentSession:
     return AgentSession(
-        stt=build_stt(settings),
+        stt=build_stt(scenario, settings),
         llm=build_llm(settings),
         tts=build_tts(scenario, settings),
         turn_handling=build_turn_handling(),
@@ -30,12 +42,24 @@ def build_session(scenario: Scenario, settings: Settings) -> AgentSession:
     )
 
 
-def build_stt(settings: Settings) -> stt.STT:
+def build_stt(scenario: Scenario, settings: Settings) -> stt.STT:
     if settings.stt_provider == "assemblyai":
         return assemblyai.STT(model="universal-3-6-pro")
     # Flux decides when the clinic agent has finished (EndOfTurn); its EagerEndOfTurn signal
     # starts the LLM early so generation overlaps the end-of-turn wait.
-    return deepgram.STTv2(model="flux-general-en", eot_threshold=0.8, eager_eot_threshold=0.5)
+    if scenario.language != DEFAULT_LANGUAGE:
+        # The clinic opens in English and may switch to the caller's language.
+        return deepgram.STTv2(
+            model="flux-general-multi",
+            language_hint=[DEFAULT_LANGUAGE, scenario.language],
+            eot_threshold=EOT_THRESHOLD,
+            eager_eot_threshold=EAGER_EOT_THRESHOLD,
+        )
+    return deepgram.STTv2(
+        model="flux-general-en",
+        eot_threshold=EOT_THRESHOLD,
+        eager_eot_threshold=EAGER_EOT_THRESHOLD,
+    )
 
 
 def build_llm(settings: Settings) -> anthropic.LLM:
@@ -64,7 +88,14 @@ def build_tts(scenario: Scenario, settings: Settings) -> tts.TTS:
     if settings.tts_provider == "cartesia":
         # Cartesia voices are ids, not the Inworld names scenarios carry: keep its default voice.
         return cartesia.TTS(model="sonic-3")
-    return inworld.TTS(model="inworld-tts-2-flash", voice=scenario.voice)
+    return inworld.TTS(model=INWORLD_MODEL, voice=scenario.voice)
+
+
+async def inworld_voices() -> dict[str, frozenset[str]]:
+    """Every voice the Inworld account (INWORLD_API_KEY) can use, with the languages it speaks."""
+    async with aiohttp.ClientSession() as http:
+        listed = await inworld.TTS(model=INWORLD_MODEL, http_session=http).list_voices()
+    return {v["voiceId"]: frozenset(v.get("languages") or ()) for v in listed if "voiceId" in v}
 
 
 def build_turn_handling() -> TurnHandlingOptions:
@@ -72,7 +103,7 @@ def build_turn_handling() -> TurnHandlingOptions:
         # The STT's own end-of-turn signal commits the turn; min_delay is added after it
         # (max_delay has no effect in this mode).
         turn_detection="stt",
-        endpointing={"min_delay": 0.2},
+        endpointing={"min_delay": MIN_ENDPOINTING_DELAY},
         # Explicit, because the framework only defaults to adaptive when hosted or in dev mode.
         interruption={
             "mode": "adaptive",
@@ -83,5 +114,8 @@ def build_turn_handling() -> TurnHandlingOptions:
             # speaker's echo out of the STT; the callee's phone track carries no echo of ours.
             "discard_audio_if_uninterruptible": False,
         },
+        # Only the text is drafted early. Drafting the audio too (preemptive_tts) was tried on
+        # calls 19-28 and put back: first audio stayed at a median 0.18 s, and the characters
+        # synthesized per character spoken went from 1.25 to 1.53.
         preemptive_generation={"enabled": True},
     )

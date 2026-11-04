@@ -1,5 +1,6 @@
 """The patient the bot plays: a shared voice-style preamble followed by the scenario's persona,
-and the two things it does on its own rather than in reply (`CallMechanics`).
+and what it does on its own rather than in reply: the idle nudge, the barge-in and the pause
+before a reply (`CallMechanics`).
 
 Roles are inverted relative to LiveKit's vocabulary: the session's "user" is the clinic's phone
 agent, and the "assistant" (this agent) is the patient placing the call.
@@ -67,6 +68,10 @@ END_INSTRUCTIONS = "thank them and say goodbye"
 
 # Spoken as is the first time the clinic agent goes quiet (the session's "away" state).
 NUDGE_LINE = "Hello? Are you still there?"
+# With `pause_before_reply_seconds`, the replies the patient stays quiet before. Reply 1 is the
+# opening line, so the first silence follows the clinic's first question and the second comes
+# two replies later; the rest of the call runs at a normal pace so it still reaches its goal.
+PAUSED_REPLIES = frozenset({2, 4})
 # The reply asked for when the line stays quiet after the nudge.
 DEAD_LINE_INSTRUCTIONS = (
     "The clinic agent has said nothing for a long time, even after you asked whether they were "
@@ -123,7 +128,8 @@ class PatientAgent(Agent):
     async def on_user_turn_completed(
         self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage
     ) -> None:
-        """Never answer anything heard before the call is active; the clinic agent greets first."""
+        """Never answer anything heard before the call is active; the clinic agent greets first.
+        A scenario with `pause_before_reply_seconds` stays quiet here before some replies."""
         try:
             callee = self.session.room_io.linked_participant
         except RuntimeError:
@@ -131,6 +137,8 @@ class PatientAgent(Agent):
         if not call_is_active(callee):
             logger.info("ignoring speech heard before the call was answered")
             raise llm.StopResponse()
+        if self._mechanics is not None:
+            await self._mechanics.pause_before_reply()
 
     def _call_active(self) -> bool:
         try:
@@ -162,6 +170,27 @@ class IdleNudge:
         self.nudged = False
 
 
+class ReplyPause:
+    """How long the patient stays quiet before a reply (`pause_before_reply_seconds`).
+
+    Only replies numbered in `replies` wait, and each of them once: if the clinic agent speaks
+    up during the silence ("are you still there?"), the framework drops the reply drafted for
+    the earlier question and answers the check-in, which carries the same number and so goes
+    out at once, with both of the clinic's lines in view.
+    """
+
+    def __init__(self, seconds: float | None, replies: frozenset[int] = PAUSED_REPLIES) -> None:
+        self.seconds = seconds or 0.0
+        self._due = set(replies) if seconds else set()
+
+    def before_reply(self, number: int) -> float:
+        """Seconds to stay quiet before reply `number` (the opening line is reply 1)."""
+        if number not in self._due:
+            return 0.0
+        self._due.discard(number)
+        return self.seconds
+
+
 class CallMechanics:
     """What the patient does on its own, driven by the session's view of the clinic agent
     (`user_state_changed`) rather than by its turns:
@@ -172,6 +201,11 @@ class CallMechanics:
       `after_seconds` → say the next line over it. Never during the clinic's greeting.
 
     Neither does anything before the call is answered, so nothing is said into the ringback.
+    A third runs from the agent's own turn handling, between the clinic's turn and the reply:
+
+    - the pause, when the scenario has `pause_before_reply_seconds`: before the replies in
+      PAUSED_REPLIES, stay quiet that long. The reply is drafted meanwhile (preemptive
+      generation), so it goes out as soon as the silence ends.
     """
 
     def __init__(
@@ -183,6 +217,7 @@ class CallMechanics:
         self._barge_in_after = scenario.barge_in.after_seconds if scenario.barge_in else 0.0
         self._barge_in_lines = barge_in_lines(scenario)
         self._barge_in_timer: asyncio.TimerHandle | None = None
+        self._pause = ReplyPause(scenario.pause_before_reply_seconds)
 
     def attach(self) -> None:
         self._session.on("user_state_changed", self._on_user_state_changed)
@@ -223,6 +258,19 @@ class CallMechanics:
         did). If the clinic agent spoke up meanwhile, the conversation carries on instead."""
         if self._idle.nudged:
             self._session.shutdown()
+
+    # --- The pause before a reply ---
+
+    async def pause_before_reply(self) -> None:
+        """Called once the clinic agent's turn is over and before the patient replies to it.
+
+        The silence runs its full length even if the clinic speaks up meanwhile: the session
+        holds the clinic's next turn until this returns, then answers that turn instead.
+        """
+        replies = sum(1 for m in self._session.history.messages() if m.role == "assistant")
+        if seconds := self._pause.before_reply(replies + 1):
+            logger.info("staying quiet for %.0f s before reply %d", seconds, replies + 1)
+            await asyncio.sleep(seconds)
 
     # --- The barge-in ---
 
