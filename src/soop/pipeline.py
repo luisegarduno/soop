@@ -27,9 +27,19 @@ INWORLD_MODEL = "inworld-tts-2-flash"
 
 # What turns thinking off differs by model; the wrong value is a 400 on every reply. Sonnet 5.5
 # answers {"type": "disabled"} with: To turn thinking off on this model, send "thinking":
-# {"type": "between_tools"}. The Haiku models refuse "between_tools".
+# {"type": "between_tools"}. The Haiku models refuse "between_tools". Keyed by model family, so
+# a dated id (claude-sonnet-5-5-20261001) gets its family's value; see thinking_off().
 THINKING_OFF: dict[str, dict[str, str]] = {"claude-sonnet-5-5": {"type": "between_tools"}}
 DEFAULT_THINKING_OFF = {"type": "disabled"}
+
+
+def thinking_off(model: str) -> dict[str, str]:
+    """The "thinking" value that turns thinking off on `model`: its family's in THINKING_OFF,
+    matched as the whole id or as a prefix before a dash, or else DEFAULT_THINKING_OFF."""
+    for family, off in THINKING_OFF.items():
+        if model == family or model.startswith(f"{family}-"):
+            return off
+    return DEFAULT_THINKING_OFF
 
 
 def build_session(scenario: Scenario, settings: Settings) -> AgentSession:
@@ -78,7 +88,7 @@ class PatientLLM(anthropic.LLM):
     def chat(
         self, *, extra_kwargs: NotGivenOr[dict[str, Any]] = NOT_GIVEN, **kwargs: Any
     ) -> llm.LLMStream:
-        extra: dict[str, Any] = {"thinking": THINKING_OFF.get(self.model, DEFAULT_THINKING_OFF)}
+        extra: dict[str, Any] = {"thinking": thinking_off(self.model)}
         if is_given(extra_kwargs):
             extra.update(extra_kwargs)
         return super().chat(extra_kwargs=extra, **kwargs)

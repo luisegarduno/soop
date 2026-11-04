@@ -102,6 +102,7 @@ def test_llm_turns_thinking_off_on_every_request(session, monkeypatch):
         ("claude-haiku-5-5", "disabled"),
         ("claude-haiku-4-5", "disabled"),
         ("claude-sonnet-5-5", "between_tools"),  # it answers "disabled" with a 400
+        ("claude-sonnet-5-5-20261001", "between_tools"),  # a dated id is the same model
     ],
 )
 async def test_each_model_gets_the_thinking_off_value_it_accepts(
