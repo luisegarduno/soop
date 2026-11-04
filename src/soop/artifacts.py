@@ -58,7 +58,7 @@ async def save_call(ctx: JobContext) -> None:
         return
 
     scenario = scenarios.load(call.scenario)
-    out_dir = config.load_settings().recordings_dir / call.dir_name
+    out_dir = config.Settings.recordings_dir / call.dir_name  # a fixed default, not from .env
     audio = session_report.audio_recording_path
     if audio is not None and not audio.is_file():
         audio = None
