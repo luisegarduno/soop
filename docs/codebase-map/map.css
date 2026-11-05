@@ -1,0 +1,482 @@
+/* The codebase map viewer's styles (map.js builds the markup). Every rule sits under .soop-map,
+   except the two page-level rules at the top. Every colour is a token below, and map.js sets no
+   colour, so Material's palette toggle re-themes the map by CSS alone. Sizes that the layout
+   depends on (card width and height, pill boxes) are set inline from the layout result. */
+
+/* The map page uses the full width, and hides its Markdown title once the viewer shows its own. */
+.md-main__inner:has(.soop-map) { max-width: none; }
+.md-content__inner:has(.soop-map[data-state]) > h1 {
+  position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden;
+  white-space: nowrap; clip-path: inset(50%);
+}
+
+/* --- Tokens --- */
+
+.soop-map {
+  --sm-canvas: var(--md-default-bg-color, #fff);
+  --sm-surface: #fff;
+  --sm-ink: #0f172a;
+  --sm-muted: #64748b;
+  --sm-line: #cbd5e1;
+  --sm-wire: #94a3b8;
+  --sm-dot: #e2e8f0;
+  --sm-shadow: rgb(15 23 42 / 0.12);
+  --sm-entry: #475569;
+  --sm-cron: #b45309;
+  --sm-agent: #c2410c;
+  --sm-model: #4338ca;
+  --sm-tool: #6d28d9;
+  --sm-service: #be185d;
+  --sm-store: #0f766e;
+  --sm-external: #0369a1;
+  font-family: var(--md-text-font-family, system-ui, sans-serif);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--sm-ink);
+}
+
+[data-md-color-scheme="slate"] .soop-map {
+  --sm-surface: #262a36;
+  --sm-ink: #e2e8f0;
+  --sm-muted: #94a3b8;
+  --sm-line: #3b4252;
+  --sm-wire: #64748b;
+  --sm-dot: #2f3442;
+  --sm-shadow: rgb(0 0 0 / 0.45);
+  --sm-entry: #94a3b8;
+  --sm-cron: #fbbf24;
+  --sm-agent: #fb923c;
+  --sm-model: #818cf8;
+  --sm-tool: #a78bfa;
+  --sm-service: #f472b6;
+  --sm-store: #2dd4bf;
+  --sm-external: #38bdf8;
+}
+
+/* Dark outside Material: the same block, when the page has no Material palette. */
+@media (prefers-color-scheme: dark) {
+  body:not([data-md-color-scheme]) .soop-map {
+    --sm-canvas: #1e2129;
+    --sm-surface: #262a36;
+    --sm-ink: #e2e8f0;
+    --sm-muted: #94a3b8;
+    --sm-line: #3b4252;
+    --sm-wire: #64748b;
+    --sm-dot: #2f3442;
+    --sm-shadow: rgb(0 0 0 / 0.45);
+    --sm-entry: #94a3b8;
+    --sm-cron: #fbbf24;
+    --sm-agent: #fb923c;
+    --sm-model: #818cf8;
+    --sm-tool: #a78bfa;
+    --sm-service: #f472b6;
+    --sm-store: #2dd4bf;
+    --sm-external: #38bdf8;
+  }
+}
+
+/* Each kind's accent, wherever an element names its kind. */
+.soop-map [data-kind="entry"] { --sm-accent: var(--sm-entry); }
+.soop-map [data-kind="cron"] { --sm-accent: var(--sm-cron); }
+.soop-map [data-kind="agent"] { --sm-accent: var(--sm-agent); }
+.soop-map [data-kind="model"] { --sm-accent: var(--sm-model); }
+.soop-map [data-kind="tool"] { --sm-accent: var(--sm-tool); }
+.soop-map [data-kind="service"] { --sm-accent: var(--sm-service); }
+.soop-map [data-kind="store"] { --sm-accent: var(--sm-store); }
+.soop-map [data-kind="external"] { --sm-accent: var(--sm-external); }
+
+/* --- Reset ---
+   Material's .md-typeset rules reach into the mount; the strongest of them that matter here is
+   `[dir=ltr] .md-typeset ul li` (0,2,2). The doubled class lifts this reset above it, and :where()
+   keeps the element part at zero, so the component rules below only need to match its weight. */
+
+.soop-map .sm-app,
+.soop-map .sm-app *,
+.soop-map .sm-app *::before,
+.soop-map .sm-app *::after { box-sizing: border-box; }
+
+.soop-map.soop-map .sm-app :where(ul, ol, li, dl, dt, dd, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.soop-map.soop-map .sm-app :where(a) { color: inherit; word-break: normal; }
+.soop-map.soop-map .sm-app :where(button) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.soop-map.soop-map .sm-app :where(svg) { max-width: none; }
+.soop-map [hidden] { display: none !important; }
+
+.soop-map .sm-app {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 1.5em;
+}
+.soop-map[data-state="error"] .sm-app > :not(.sm-fallback) { display: none; }
+
+/* --- Header --- */
+
+.soop-map .sm-header { display: flex; flex-direction: column; gap: 12px; }
+.soop-map .sm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.soop-map .sm-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.soop-map .sm-name { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.soop-map .sm-tagline { color: var(--sm-ink); font-size: 15px; }
+.soop-map .sm-date { color: var(--sm-muted); font-size: 12px; }
+
+.soop-map.soop-map .sm-app dl.sm-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(88px, auto));
+  gap: 8px;
+}
+.soop-map .sm-stat {
+  display: flex;
+  flex-direction: column-reverse; /* the number reads first, the name sits under it */
+  padding: 8px 12px;
+  border: 1px solid var(--sm-line);
+  border-radius: 12px;
+  background: var(--sm-surface);
+}
+.soop-map.soop-map .sm-app .sm-stat dt {
+  color: var(--sm-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.soop-map.soop-map .sm-app .sm-stat dd { font-size: 22px; font-weight: 700; line-height: 1.2; }
+
+.soop-map .sm-tops { display: flex; flex-direction: column; gap: 6px; }
+.soop-map .sm-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.soop-map .sm-top-name {
+  flex: none;
+  width: 96px;
+  color: var(--sm-muted);
+  font-size: 12px;
+}
+.soop-map.soop-map .sm-app ul.sm-top-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.soop-map.soop-map .sm-app li.sm-hchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--sm-line);
+  border-radius: 999px;
+  background: var(--sm-surface);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* --- Toolbar --- */
+
+.soop-map .sm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.soop-map .sm-search {
+  width: 220px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sm-line);
+  border-radius: 8px;
+  background: var(--sm-surface);
+  color: var(--sm-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.soop-map .sm-search::placeholder { color: var(--sm-muted); }
+.soop-map .sm-controls { display: flex; align-items: center; gap: 4px; }
+.soop-map.soop-map .sm-app .sm-button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sm-line);
+  border-radius: 8px;
+  background: var(--sm-surface);
+  color: var(--sm-ink);
+  font-size: 13px;
+  text-align: center;
+}
+.soop-map.soop-map .sm-app .sm-button:hover:not(:disabled) { border-color: var(--sm-wire); }
+.soop-map.soop-map .sm-app .sm-button:disabled { color: var(--sm-muted); cursor: default; opacity: 0.6; }
+.soop-map.soop-map .sm-app .sm-labels { margin-right: 8px; }
+.soop-map.soop-map .sm-app .sm-labels[aria-pressed="true"] {
+  border-color: var(--sm-ink);
+  background: var(--sm-ink);
+  color: var(--sm-surface);
+}
+.soop-map .sm-zoom {
+  min-width: 48px;
+  color: var(--sm-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.soop-map.soop-map .sm-app ul.sm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-left: auto;
+  color: var(--sm-muted);
+  font-size: 12px;
+}
+.soop-map.soop-map .sm-app li.sm-legend-kind,
+.soop-map.soop-map .sm-app li.sm-legend-chip { display: inline-flex; align-items: center; gap: 6px; }
+.soop-map .sm-legend-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--sm-dot);
+  background: color-mix(in srgb, var(--sm-accent) 12%, transparent);
+  color: var(--sm-accent);
+}
+.soop-map .sm-legend-tile .sm-glyph { width: 14px; height: 14px; }
+.soop-map .sm-legend-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px 0 4px;
+  border: 1px solid var(--sm-line);
+  border-radius: 999px;
+}
+
+/* --- Stage and world --- */
+
+.soop-map .sm-stage {
+  position: relative;
+  height: min(78vh, 900px);
+  min-height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--sm-line);
+  border-radius: 12px;
+  background-color: var(--sm-canvas);
+  background-image: radial-gradient(circle, var(--sm-dot) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.soop-map .sm-stage.is-panning { cursor: grabbing; }
+.soop-map .sm-stage:focus-visible { outline: 2px solid var(--sm-ink); outline-offset: 2px; }
+.soop-map .sm-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--sm-muted);
+}
+.soop-map .sm-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* --- Groups --- */
+
+.soop-map .sm-group {
+  position: absolute;
+  border: 1px dashed var(--sm-line);
+  border-radius: 16px;
+  background: var(--sm-dot);
+  background: color-mix(in srgb, var(--sm-ink) 4%, transparent);
+}
+.soop-map .sm-group-name {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  overflow: hidden;
+  color: var(--sm-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* --- Edges --- */
+
+.soop-map .sm-wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.soop-map .sm-line { fill: none; stroke: var(--sm-wire); stroke-width: 1.5; }
+.soop-map .sm-arrow { fill: var(--sm-wire); stroke: none; }
+.soop-map .sm-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
+
+/* --- Cards --- */
+
+.soop-map .sm-card {
+  position: absolute;
+  border: 1px solid var(--sm-line);
+  border-radius: 14px;
+  background: var(--sm-surface);
+  color: var(--sm-ink);
+  transition: box-shadow 150ms ease;
+}
+.soop-map .sm-card:hover { box-shadow: 0 6px 18px var(--sm-shadow); }
+
+/* The main button fills the card, so the whole card is one target; chips sit above it. */
+.soop-map.soop-map .sm-app .sm-card-main {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 10px 0;
+  border-radius: 13px;
+  color: var(--sm-ink);
+  text-align: left;
+}
+.soop-map .sm-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 4px;
+  border-radius: 8px;
+  background: var(--sm-dot);
+  background: color-mix(in srgb, var(--sm-accent) 10%, transparent);
+  color: var(--sm-accent);
+}
+.soop-map .sm-tile .sm-glyph { width: 18px; height: 18px; }
+.soop-map .sm-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 2px;
+}
+.soop-map .sm-label,
+.soop-map .sm-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soop-map .sm-label { font-size: 14px; font-weight: 600; line-height: 18px; }
+.soop-map .sm-sub { color: var(--sm-muted); font-size: 12px; line-height: 16px; }
+
+/* Chip rows: 16 px each, 8 px apart, ending 12 px above the card's bottom edge. Together with
+   the 58 px head this matches cardHeight() in layout.js. */
+.soop-map.soop-map .sm-app ul.sm-chips {
+  position: absolute;
+  right: 10px;
+  bottom: 12px;
+  left: 46px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.soop-map.soop-map .sm-app ul.sm-chips > li { display: flex; min-width: 0; height: 16px; }
+.soop-map.soop-map .sm-app .sm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 16px;
+  color: var(--sm-ink);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: auto;
+}
+.soop-map .sm-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soop-map .sm-chip-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--sm-accent);
+}
+.soop-map .sm-chip-icon .sm-glyph { width: 14px; height: 14px; }
+
+/* A logo is a one-colour mask; map.js sets mask-image from the icon manifest. */
+.soop-map .sm-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.soop-map .sm-tile .sm-logo { width: 16px; height: 16px; color: var(--sm-ink); }
+.soop-map .sm-chip-icon .sm-logo { color: var(--sm-ink); }
+
+/* --- Edge label pills (Labels on) --- */
+
+.soop-map .sm-pill {
+  position: absolute;
+  overflow: hidden;
+  padding: 0 6px;
+  border: 1px solid var(--sm-line);
+  border-radius: 999px;
+  background: var(--sm-canvas);
+  color: var(--sm-ink);
+  font-size: 11px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* --- Panel (Phase 4) and fallback --- */
+
+.soop-map .sm-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 320px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  border: 1px solid var(--sm-line);
+  border-radius: 12px;
+  background: var(--sm-surface);
+}
+.soop-map .sm-fallback {
+  padding: 12px 16px;
+  border: 1px solid var(--sm-line);
+  border-radius: 12px;
+  background: var(--sm-surface);
+}
