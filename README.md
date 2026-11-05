@@ -114,6 +114,7 @@ In `transcript.txt`, `[interrupted]` marks a patient turn the clinic agent talke
 | [`golden-docs/architecture.md`](golden-docs/architecture.md) | why each part was chosen, and the dated iteration log |
 | [`golden-docs/telnyx-setup.md`](golden-docs/telnyx-setup.md) | the one-time Telnyx → LiveKit trunk setup |
 | `scenarios/NN-<id>.yaml` | the sixteen callers |
+| `docs/codebase-map/` | the interactive codebase map: its curated data, the viewer and its icons |
 
 Call numbers are never reused: the next call counts the ones under `early/` too.
 
@@ -154,9 +155,10 @@ patient, so existing-patient flows can find a record; *fictional* callers are ma
 uv run ruff check . && uv run ruff format --check .
 ANTHROPIC_API_KEY= uv run pytest            # offline: the persona tests skip themselves
 uv run pytest tests/test_persona.py -s      # seven Claude replies and one judge call (under a cent)
+uv run --group docs mkdocs serve            # the docs site and the codebase map
 ```
 
-CI runs ruff and pytest with no keys configured. It never places a call.
+CI runs ruff and pytest with no keys configured, and builds the docs. It never places a call.
 
 The module map is in [`CLAUDE.md`](CLAUDE.md) and
 [`golden-docs/architecture.md`](golden-docs/architecture.md#the-system).
