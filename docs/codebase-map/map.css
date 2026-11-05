@@ -75,15 +75,20 @@
   }
 }
 
-/* Each kind's accent, wherever an element names its kind. */
-.soop-map [data-kind="entry"] { --sm-accent: var(--sm-entry); }
-.soop-map [data-kind="cron"] { --sm-accent: var(--sm-cron); }
-.soop-map [data-kind="agent"] { --sm-accent: var(--sm-agent); }
-.soop-map [data-kind="model"] { --sm-accent: var(--sm-model); }
-.soop-map [data-kind="tool"] { --sm-accent: var(--sm-tool); }
-.soop-map [data-kind="service"] { --sm-accent: var(--sm-service); }
-.soop-map [data-kind="store"] { --sm-accent: var(--sm-store); }
-.soop-map [data-kind="external"] { --sm-accent: var(--sm-external); }
+/* Each kind's accent, wherever an element names its kind. An edge, its pill and its tag name the
+   kind of the card the edge leaves from (data-from-kind), whose accent it takes when traced. */
+.soop-map [data-kind="entry"], .soop-map [data-from-kind="entry"] { --sm-accent: var(--sm-entry); }
+.soop-map [data-kind="cron"], .soop-map [data-from-kind="cron"] { --sm-accent: var(--sm-cron); }
+.soop-map [data-kind="agent"], .soop-map [data-from-kind="agent"] { --sm-accent: var(--sm-agent); }
+.soop-map [data-kind="model"], .soop-map [data-from-kind="model"] { --sm-accent: var(--sm-model); }
+.soop-map [data-kind="tool"], .soop-map [data-from-kind="tool"] { --sm-accent: var(--sm-tool); }
+.soop-map [data-kind="service"], .soop-map [data-from-kind="service"] {
+  --sm-accent: var(--sm-service);
+}
+.soop-map [data-kind="store"], .soop-map [data-from-kind="store"] { --sm-accent: var(--sm-store); }
+.soop-map [data-kind="external"], .soop-map [data-from-kind="external"] {
+  --sm-accent: var(--sm-external);
+}
 
 /* --- Reset ---
    Material's .md-typeset rules reach into the mount; the strongest of them that matter here is
@@ -95,10 +100,17 @@
 .soop-map .sm-app *::before,
 .soop-map .sm-app *::after { box-sizing: border-box; }
 
-.soop-map.soop-map .sm-app :where(ul, ol, li, dl, dt, dd, p) {
+.soop-map.soop-map .sm-app :where(ul, ol, li, dl, dt, dd, p, h2, h3, section) {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.soop-map.soop-map .sm-app :where(h2, h3) {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: inherit;
 }
 .soop-map.soop-map .sm-app :where(a) { color: inherit; word-break: normal; }
 .soop-map.soop-map .sm-app :where(button) {
@@ -205,6 +217,14 @@
   font-size: 13px;
 }
 .soop-map .sm-search::placeholder { color: var(--sm-muted); }
+.soop-map .sm-find { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.soop-map .sm-search-count {
+  color: var(--sm-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.soop-map .sm-search-count:empty { display: none; }
 .soop-map .sm-controls { display: flex; align-items: center; gap: 4px; }
 .soop-map.soop-map .sm-app .sm-button {
   min-width: 32px;
@@ -461,19 +481,221 @@
   pointer-events: none;
 }
 
-/* --- Panel (Phase 4) and fallback --- */
+/* --- Trace, spotlight and search ---
+   Whatever is not part of the trace or the spotlight, or does not match the search, fades to 20%.
+   Fading, not colour, carries the meaning; traced edges also take their source's accent. */
+
+.soop-map .sm-card,
+.soop-map .sm-group,
+.soop-map .sm-edge,
+.soop-map .sm-pill,
+.soop-map .sm-chip { transition: opacity 150ms ease; }
+.soop-map .sm-card.is-dim,
+.soop-map .sm-card.is-miss,
+.soop-map .sm-group.is-dim,
+.soop-map .sm-edge.is-dim,
+.soop-map .sm-pill.is-dim,
+.soop-map .sm-tag.is-dim { opacity: 0.2; }
+.soop-map.soop-map .sm-app .sm-chip.is-dim { opacity: 0.45; }
+.soop-map.soop-map .sm-app .sm-chip.is-lit .sm-chip-label { font-weight: 600; }
+.soop-map.soop-map .sm-app .sm-chip.is-selected .sm-chip-label {
+  text-decoration: underline;
+  text-decoration-color: var(--sm-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.soop-map .sm-card.is-selected {
+  border-color: var(--sm-accent);
+  box-shadow: 0 0 0 1px var(--sm-accent), 0 6px 18px var(--sm-shadow);
+}
+.soop-map .sm-card.is-current { outline: 2px dashed var(--sm-ink); outline-offset: 4px; }
+
+.soop-map .sm-edge.is-lit .sm-line { stroke: var(--sm-accent); stroke-width: 2; }
+.soop-map .sm-edge.is-lit .sm-arrow { fill: var(--sm-accent); }
+/* writes and triggers carry something along: their dashes move in the direction of flow. */
+.soop-map .sm-edge.is-lit:is([data-kind="writes"], [data-kind="triggers"]) .sm-line {
+  stroke-dasharray: 6 4;
+  animation: sm-flow 0.8s linear infinite;
+}
+@keyframes sm-flow {
+  from { stroke-dashoffset: 10; }
+  to { stroke-dashoffset: 0; }
+}
+.soop-map .sm-edge.is-hover { opacity: 1; }
+.soop-map .sm-edge.is-hover .sm-line { stroke: var(--sm-accent); stroke-width: 2.5; }
+.soop-map .sm-edge.is-hover .sm-arrow { fill: var(--sm-accent); }
+
+/* A traced pill reads "kind · label". It grows to fit, about its centre where there is room, and
+   never past the room it has on each side (--sm-pill-l and -r, which stop short of the next pill
+   or card), so traced pills do not cover one another. Text with no room left is ellipsized. */
+.soop-map .sm-pill-kind { display: none; }
+.soop-map .sm-pill.is-lit {
+  z-index: 2;
+  width: max-content !important; /* over the inline width from the layout */
+  min-width: var(--sm-pill-w);
+  max-width: calc(var(--sm-pill-w) + var(--sm-pill-l, 0px) + var(--sm-pill-r, 0px));
+  border-color: var(--sm-accent);
+  transform: translateX(clamp(
+    calc(-1 * var(--sm-pill-l, 0px)),
+    calc(var(--sm-pill-w) / 2 - 50%),
+    calc(var(--sm-pill-w) + var(--sm-pill-r, 0px) - 100%)
+  ));
+}
+.soop-map .sm-pill.is-lit .sm-pill-kind { display: inline; color: var(--sm-accent); font-weight: 600; }
+
+/* A traced edge with no pill shows its kind in a tag on its longest segment. */
+.soop-map .sm-tag {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px solid var(--sm-accent);
+  border-radius: 999px;
+  background: var(--sm-canvas);
+  color: var(--sm-accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.soop-map .sm-tag.is-lit { display: block; }
+
+/* Hovering an edge names it. The tooltip sits in the stage, so it stays readable at any zoom. */
+.soop-map .sm-tooltip {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 280px;
+  padding: 6px 10px;
+  border: 1px solid var(--sm-line);
+  border-radius: 8px;
+  background: var(--sm-surface);
+  box-shadow: 0 6px 18px var(--sm-shadow);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.soop-map .sm-tooltip-kind { font-weight: 600; }
+.soop-map .sm-tooltip-ends { color: var(--sm-muted); }
+
+.soop-map .sm-legend li,
+.soop-map .sm-hchip { cursor: default; }
+
+/* --- Detail panel and fallback --- */
 
 .soop-map .sm-panel {
   position: absolute;
+  z-index: 5;
   top: 12px;
   right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   width: 320px;
+  max-width: calc(100% - 24px);
   max-height: calc(100% - 24px);
+  padding: 12px 14px 14px;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--sm-line);
   border-radius: 12px;
   background: var(--sm-surface);
+  box-shadow: 0 10px 30px var(--sm-shadow);
+  cursor: auto;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
 }
+.soop-map .sm-panel:focus { outline: none; }
+.soop-map .sm-panel:focus-visible { outline: 2px solid var(--sm-ink); outline-offset: 2px; }
+.soop-map .sm-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.soop-map .sm-panel-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sm-accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.soop-map .sm-panel-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--sm-dot);
+  background: color-mix(in srgb, var(--sm-accent) 10%, transparent);
+  color: var(--sm-accent);
+}
+.soop-map .sm-panel-tile .sm-glyph { width: 14px; height: 14px; }
+.soop-map .sm-panel-tile .sm-logo { width: 13px; height: 13px; color: var(--sm-ink); }
+.soop-map.soop-map .sm-app .sm-panel-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--sm-muted);
+  font-size: 20px;
+  line-height: 28px;
+  text-align: center;
+}
+.soop-map.soop-map .sm-app .sm-panel-close:hover { background: var(--sm-dot); color: var(--sm-ink); }
+.soop-map.soop-map .sm-app .sm-panel-title { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.soop-map .sm-panel-sub { color: var(--sm-muted); font-size: 13px; }
+.soop-map .sm-panel-detail { font-size: 13px; line-height: 1.5; }
+.soop-map.soop-map .sm-app .sm-panel-code {
+  display: inline-flex;
+  flex-direction: column;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--sm-line);
+  border-radius: 8px;
+  color: var(--sm-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.soop-map.soop-map .sm-app .sm-panel-code:hover { border-color: var(--sm-wire); }
+.soop-map .sm-panel-ref {
+  overflow: hidden;
+  color: var(--sm-muted);
+  font-family: var(--md-code-font-family, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soop-map .sm-panel-section { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.soop-map.soop-map .sm-app .sm-panel-heading {
+  color: var(--sm-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.soop-map.soop-map .sm-app ul.sm-panel-list { display: flex; flex-direction: column; gap: 2px; }
+.soop-map.soop-map .sm-app .sm-panel-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.soop-map.soop-map .sm-app .sm-panel-link:hover { background: var(--sm-dot); }
+.soop-map .sm-panel-link .sm-chip-icon { margin-top: 2px; }
+.soop-map .sm-panel-link-text { display: flex; flex-direction: column; min-width: 0; }
+.soop-map .sm-panel-link-label { font-weight: 600; }
+.soop-map .sm-panel-link-meta { color: var(--sm-muted); font-size: 12px; }
 .soop-map .sm-fallback {
   padding: 12px 16px;
   border: 1px solid var(--sm-line);
