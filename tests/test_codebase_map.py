@@ -36,9 +36,12 @@ def test_the_map_passes_its_contract(doc):
     assert check(doc).errors == []
 
 
-def test_the_only_warnings_are_about_missing_icons(doc):
-    for warning in check(doc).warnings:
-        assert warning.startswith("no icon for domain"), warning
+def test_the_only_warnings_are_the_two_vendors_without_a_logo(doc):
+    # A sourceRef that drifts onto a blank or comment line adds a warning and fails this test.
+    assert check(doc).warnings == [
+        "no icon for domain 'inworld.ai' (icons/inworld.ai.svg or .png)",
+        "no icon for domain 'telnyx.com' (icons/telnyx.com.svg or .png)",
+    ]
 
 
 def test_the_map_has_the_shape_the_viewer_expects(doc):
@@ -51,6 +54,34 @@ def test_the_map_has_the_shape_the_viewer_expects(doc):
     assert list(groups) == ["Placing a call", "Live call", "Bug review"]
     # Within a group, data order is the stack's top-to-bottom order.
     assert groups["Placing a call"] == ["campaign", "orchestrator", "dialer", "allowlist"]
+
+
+# --- The logos ---
+
+
+def test_the_icon_manifest_lists_the_icons():
+    assert (ICONS / "manifest.json").read_text(encoding="utf-8") == validate_map.icon_manifest(
+        ICONS
+    )
+
+
+@pytest.mark.parametrize("path", sorted(ICONS.glob("*.svg")), ids=lambda path: path.name)
+def test_every_icon_is_a_small_plain_svg(path):
+    data = path.read_bytes()
+    assert len(data) <= 4096
+    assert b"<script" not in data.lower()
+
+
+def test_the_icon_manifest_prefers_svg_and_ignores_other_files(tmp_path):
+    for name in ("a.example.svg", "b.example.png", "b.example.svg", "README.md", "manifest.json"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    (tmp_path / "c.example.png").write_text("x", encoding="utf-8")
+    assert json.loads(validate_map.icon_manifest(tmp_path)) == {
+        "a.example": "a.example.svg",
+        "b.example": "b.example.svg",
+        "c.example": "c.example.png",
+    }
+    assert validate_map.icon_manifest(tmp_path / "missing") == "{}\n"
 
 
 # --- Contract rules ---
@@ -367,6 +398,15 @@ def test_the_command_fails_a_broken_copy_and_names_the_file_and_node(tmp_path, d
     assert validate_map.main([str(broken)]) == 1
     lines = capsys.readouterr().err.splitlines()
     assert any(str(broken) in line and "'patient'" in line for line in lines), lines
+
+
+def test_the_command_writes_the_icon_manifest(tmp_path, capsys):
+    (tmp_path / "icons").mkdir()
+    (tmp_path / "icons" / "example.com.svg").write_text("<svg/>", encoding="utf-8")
+    assert validate_map.main([str(tmp_path / "map.json"), "--emit-icons"]) == 0
+    written = (tmp_path / "icons" / "manifest.json").read_text(encoding="utf-8")
+    assert written == '{\n  "example.com": "example.com.svg"\n}\n'
+    assert "wrote 1 icon" in capsys.readouterr().out
 
 
 def test_the_command_fails_a_file_with_a_repeated_key(tmp_path, capsys):

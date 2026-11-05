@@ -6,6 +6,10 @@ its caps, its references and its `sourceRef` line numbers honest. pytest runs it
 
     uv run python scripts/validate_map.py [MAP] [--repo DIR]
 
+After adding or removing a logo in icons/, rewrite the list the viewer reads:
+
+    uv run python scripts/validate_map.py --emit-icons
+
 It collects every problem instead of stopping at the first, so an author can fix the file in one
 pass. Each message names the node, edge or key it is about. Errors fail the check; warnings
 (a group of an awkward size, a `sourceRef` landing on a blank or comment line, a domain with no
@@ -435,6 +439,24 @@ def validate(doc: object, *, repo: Path, icons: Path) -> Report:
     return _Checker(repo, icons).run(doc)
 
 
+ICON_SUFFIXES = (".svg", ".png")  # in order of preference when a domain has both
+
+
+def icon_manifest(icons: Path) -> str:
+    """The text of icons/manifest.json: each domain with a logo, mapped to its file name.
+
+    The viewer reads it so that it never requests a logo that is not there. A missing icons/
+    directory gives an empty object.
+    """
+    files: dict[str, str] = {}
+    if icons.is_dir():
+        for suffix in reversed(ICON_SUFFIXES):  # the preferred suffix is written last and wins
+            for path in icons.glob(f"*{suffix}"):
+                if path.is_file():
+                    files[path.name.removesuffix(suffix)] = path.name
+    return json.dumps(dict(sorted(files.items())), indent=2) + "\n"
+
+
 def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     keys = Counter(key for key, _ in pairs)
     repeated = [key for key, count in keys.items() if count > 1]
@@ -444,7 +466,8 @@ def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`validate_map.py [MAP] [--repo DIR]`: print each problem, return 1 on any error."""
+    """`validate_map.py [MAP] [--repo DIR] [--emit-icons]`: print each problem, return 1 on any
+    error. `--emit-icons` instead rewrites icons/manifest.json beside the map."""
     parser = argparse.ArgumentParser(description="Check the codebase map against its contract.")
     parser.add_argument(
         "map", nargs="?", type=Path, default=DEFAULT_MAP, help=f"default: {DEFAULT_MAP}"
@@ -452,8 +475,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="where sourceRef paths start (default: .)"
     )
+    parser.add_argument(
+        "--emit-icons",
+        action="store_true",
+        help="write icons/manifest.json beside the map from the logos in icons/, then stop",
+    )
     args = parser.parse_args(argv)
     shown: str = str(args.map)
+
+    if args.emit_icons:
+        icons = args.map.parent / "icons"
+        target = icons / "manifest.json"
+        text = icon_manifest(icons)
+        try:
+            icons.mkdir(exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        except OSError as e:
+            print(f"{target}: error: cannot write the icon manifest: {e}", file=sys.stderr)
+            return 1
+        print(f"{target}: wrote {_plural(len(json.loads(text)), 'icon')}")
+        return 0
 
     try:
         doc = json.loads(args.map.read_text(encoding="utf-8"), object_pairs_hook=_no_duplicate_keys)
