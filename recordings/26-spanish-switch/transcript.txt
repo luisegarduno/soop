@@ -1,0 +1,40 @@
+# call 26 · spanish-switch · 2026-11-04 09:42 PST · 5:03 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling pinpoint orthopedics. We need to create a demo patient profile. I just need your first and last name to get started.
+[0:23] PATIENT  Hello, I need appointment for my wrist, please. My name is Rosa Martinez.
+[0:33] CLINIC   Your patient profile is set up and date of birth is July fourth two thousand. How can I help you today?
+[0:40] PATIENT  Perdón, ¿habla español? Mi inglés no es muy bueno.
+[0:55] CLINIC   Thanks, . I have your date of birth as July fourth two thousand. I'll help you schedule an appointment for your rest. One moment while the scheduling started.
+[1:06] PATIENT  Okay.
+[1:10] CLINIC   For your wrist, is this a new injury or pain that needs urgent attention?
+[1:14] CLINIC   a follow-up from a previous visit or a general checkup. This helps me book the right type of appointment for you.
+[1:22] PATIENT  Mi muñeca derecha. Me resbalé en un piso mojado en el trabajo hace dos semanas y caí sobre la mano. Todavía está hinchada y me duele cuando levanto cosas.
+[1:43] CLINIC   Is this a new injury or pain needs urgent attention?
+[1:50] PATIENT  Es una lesión nueva, de hace dos semanas. No es   [interrupted]
+[1:50] CLINIC   a follow-up from a previous visit or a general checkup for your wrist. This call will be booked the -- point.
+[1:57] PATIENT  Es una lesión nueva, no es seguimiento. Por favor, ¿puede hablar más despacio? Gracias.
+[2:07] CLINIC   Just to be sure, are you needing urgent care for your wrist? a follow-up from a previous visit or a general checkup.
+[2:16] CLINIC   let me know which fits best.
+[2:17] PATIENT  Más despacio, por favor. Es una lesión nueva, no es una cita de seguimiento. Creo que necesito verlo pronto, pero no es una emergencia.
+[2:37] CLINIC   Could you tell me a bit more about your list? Is this a new problem that needs urgent care?
+[2:43] CLINIC   a follow-up or a routine checkup?
+[2:46] PATIENT  Es un problema nuevo. Necesito ver al doctor pronto, pero no sé si es urgente.
+[3:02] CLINIC   Are you saying your wrist is making noise?
+[3:05] CLINIC   or do you mean something else?
+[3:06] CLINIC   Is this a new problem, or are you following up on previous visits?
+[3:10] PATIENT  No, no hace ruido. Es un problema nuevo, no es seguimiento de otra cita. Me duele la muñeca derecha y está hinchada.
+[3:22] CLINIC   If you're paying a new issue that needs urgent attention, or are you following up from a previous visit?
+[3:27] CLINIC   this will me look the right appointment for you.
+[3:31] PATIENT  Es un problema nuevo. No es seguimiento de una visita anterior.
+[3:46] CLINIC   Is your risk problem something new that needs urgent care, or are you following up from a past visit?
+[3:51] CLINIC   Let me know so I can the right appointment.
+[3:55] PATIENT  Es nuevo. No he venido antes por esto.
+[4:09] CLINIC   Is your -- something urgent that just started, or are you following up from a previous visit?
+[4:14] CLINIC   Let me know which one fits best.
+[4:17] PATIENT  Es algo nuevo, empezó hace dos semanas. No es seguimiento.
+[4:35] CLINIC   Is your risk concern earned and new?
+[4:38] CLINIC   or are you following up from a previous visit?
+[4:41] CLINIC   This helped me book the right appointment for you.
+[4:45] PATIENT  Es nuevo, de hace dos semanas. No es seguimiento.
+[5:00] CLINIC   Would you like --

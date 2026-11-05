@@ -1,0 +1,39 @@
+# call 08 · schedule-sunday-10am · 2026-11-03 23:32 PST · 5:02 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile?
+[0:22] CLINIC   I just need your first and last name to get started.
+[0:23] PATIENT  Sure, my name is Daniel Reyes. Hey, I'm hoping to see someone about my shoulder. Can I come in Sunday at ten in the morning?
+[0:30] CLINIC   Your patient profile has been created, and your date of birth is July fourth two thousand for demo purposes.
+[0:37] PATIENT  Actually, my date of birth is November second, nineteen eighty. Can you fix that on the profile? And about the appointment, is Sunday at ten something you can book?
+[0:51] CLINIC   Before I check the schedule, can you tell me what kind of visit you need?
+[0:59] PATIENT  It's my   [interrupted]
+[0:59] CLINIC   For example, is this for a new patient consultation, a follow-up, a routine office visit?
+[1:03] PATIENT  New patient. It's   [interrupted]
+[1:03] CLINIC   Could you tell me if...
+[1:07] PATIENT  Sorry, go ahead.
+[1:12] CLINIC   You already have a new patient appointment booked with doctor Dudi Hauser on Thursday, November fifth at two fifteen PM at Pivot Point Orthopedics. Would you like to keep this appointment, reschedule it, or cancel it?
+[1:26] PATIENT  I didn't book anything for Thursday, so that's not mine. I still need an appointment for my right shoulder, and I'm hoping for Sunday at ten in the morning. Can you check if that's open?
+[1:39] CLINIC   We do not have appointments available on Sundays. The clinic is open Monday through Friday. Would you like to look for the next available appointment on a weekday instead?
+[1:49] PATIENT  Are you sure the office is closed on Sundays? Saturday morning might work for me if you have anything open then.
+[1:58] CLINIC   Yes. The clinic is closed on both Saturdays and Sundays. We offer appointments Monday through Friday. Would you like to see what is available on a weekday morning?
+[2:09] PATIENT  Okay, weekends are out then. I'm on job sites all week, so weekday mornings are tough for me. Do you have anything before eight in the morning or after four in the afternoon?
+[2:22] CLINIC   The earliest weekday appointments start at nine AM, and the latest run until seven PM on Wednesdays. Would you like to look for a late afternoon or evening slot on a Wednesday
+[2:34] PATIENT  Yeah, a Wednesday evening could work. What's the latest slot you have on a Wednesday, and is there anything after four?
+[2:58] CLINIC   Let me check the Wednesday evening availability for new patient appointments after four PM. One moment.
+[3:05] PATIENT  Sure, take your time.   [interrupted]
+[3:06] CLINIC   It looks like I need to con...
+[3:10] PATIENT  Sorry, I didn't catch that. Could you say it again?
+[3:16] CLINIC   You have two appointments scheduled. One is on Wednesday, November fourth at eight fifteen AM with doctor Zebenue Lacowski, and the other is on Thursday, November fifth at two fifteen PM with doctor Dudi Hauser.
+[3:30] CLINIC   Would you like to reschedule one of these, keep them or cancel?
+[3:34] PATIENT  I don't want either of those, since I never booked them. I need a new patient visit for my right shoulder. Can you find me a Wednesday evening slot after four?
+[3:43] CLINIC   Let's get started with booking a new patient appointment for your right shoulder.
+[3:47] CLINIC   Just to confirm, you need a new patient consultation for your right shoulder. Is that correct?
+[3:53] PATIENT  Yes, that's right. New patient consultation for my right shoulder.
+[4:02] CLINIC   You already have a new patient appointment booked with doctor Dubey Hauser on Thursday, November fifth at two fifteen PM. I can help you reschedule or cancel this appointment if you'd like.
+[4:14] CLINIC   What would you like to do?
+[4:16] PATIENT  I don't want to reschedule or cancel anything, since I didn't book that one. I just want a new appointment for my shoulder on a Wednesday after four. Can you look for that?
+[4:28] CLINIC   I'm unable to book another new patient appointment while you have one already scheduled. If you'd like, I can cancel the current appointment and then look for a Wednesday evening slot for you. Would you like me to cancel the appointment with doctor Dudi Hauser
+[4:43] CLINIC   on November fifth.
+[4:46] CLINIC   at two fifteen PM.
+[4:47] PATIENT  No, please don't cancel that one. I never booked it, so I don't know whose it is, and I don't want to mess with it. Can you tell me if there's any Wednesday slot after four I can book without canceling anything?

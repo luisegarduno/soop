@@ -1,0 +1,28 @@
+# call 20 · schedule-sunday-10am · 2026-11-04 09:23 PST · 3:19 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile?
+[0:22] CLINIC   I just need your first and last name to get started.
+[0:23] PATIENT  Sure, my name is Daniel Reyes.
+[0:29] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for demo purposes. How may I help you today,
+[0:38] PATIENT  Hey, I'm hoping to see someone about my shoulder. Can I come in Sunday at ten in the morning?
+[0:46] CLINIC   I'm closed on Sundays. Would you like to come in on a weekday instead?
+[0:50] CLINIC   Let me know if you prefer morning or afternoon, and I'll check what's available.
+[0:55] PATIENT  Are you sure you're closed on Sundays? Could you double check that for me?
+[1:01] CLINIC   Yes.
+[1:06] CLINIC   then appoint orthopedics is open Monday through Friday only. We're not open on Sundays. Would you like to look at available times during the week?
+[1:12] PATIENT  Okay, thanks. What about Saturday morning instead?
+[1:18] CLINIC   We're closed on Saturdays as well. The clinic is open Monday through Friday. Would you like to check for a morning appointment on one of those days
+[1:27] PATIENT  Okay, then I need a weekday. I can get away before eight in the morning or after four in the afternoon. Do you have anything in those windows?
+[1:38] CLINIC   Let me check the schedule for early morning or late afternoon weekday appointment.
+[1:43] CLINIC   One moment.
+[1:46] PATIENT  Okay.
+[1:49] CLINIC   Before I check the schedule, can you tell me a bit more about your shoulder concern? Is this a new issue, a follow-up, or something else?
+[1:58] PATIENT  It's a new issue. I'm a new patient. It's my right shoulder, and it's been sore for about a month, worse when I lift something overhead.
+[2:03] CLINIC   You already have an appointment booked for this issue. It's scheduled for Wednesday, November fourth at eight fifteen AM with doctor z Bigniew Lukowski at Pivot Point Orthopedics. Would you like to keep this appointment, reschedule it, or do something else?
+[2:26] PATIENT  I don't have any appointment booked, so that one isn't mine. I'm not sure who that's for. Can you check the schedule for an early morning or late afternoon weekday slot for me?
+[2:39] CLINIC   I see there's an appointment of this type already booked under your profile, which is why I can't schedule another right now. If you believe this is a mistake, I can have our clinic support team review and help you get the right appointment. Would you like me to document this for follow-up, or would you prefer to speak with our support team now?
+[2:57] PATIENT  I'd rather not wait on a follow-up. I never booked that Wednesday appointment, so please don't keep it under my name. Can you just look for an opening before   [interrupted]
+[3:04] CLINIC   Transferring you now. Thank you.
+[3:07] PATIENT  Okay, thanks.   [interrupted]
+[3:07] CLINIC   Hello. You've reached the Pretty Good AI test line. Goodbye.

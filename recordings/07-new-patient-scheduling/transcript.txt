@@ -1,0 +1,32 @@
+# call 07 · new-patient-scheduling · 2026-11-03 23:27 PST · 4:34 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:24] PATIENT  Sure, that works. My name is Maria Lopez.
+[0:32] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for this demo. How may I help you today,
+[0:39] PATIENT  Hi, I'd like to make an appointment. I'm a new patient and my knee has been bothering me.
+[0:48] CLINIC   Since you are a new patient and your knee is bothering you, would you like to schedule a new patient consultation to get started?
+[0:55] PATIENT  Yes, that sounds right. I'd like a new patient visit for my knee.
+[1:01] CLINIC   Do you have a specific provider you'd like to see, or are you open to the first available
+[1:07] PATIENT  I'm open to whoever treats knees. Whoever is first available is fine with me.
+[1:15] CLINIC   Let me check the schedule for the first available new patient consultation for your knee. One moment.
+[1:22] CLINIC   You already have a new patient appointment booked with doctor Dugie Hauser on Thursday, November fifth at two fifteen PM at Pivot Point Orthopedics. Would you like to keep this appointment, reschedule it, or cancel it?
+[1:37] PATIENT  Wait, I don't have an appointment booked yet. I'm calling to make one. Can you tell me what's on the account?
+[1:47] CLINIC   You have two upcoming appointments on your account. The first is tomorrow, Wednesday, November fourth at eight fifteen AM with doctor Zebigniew Lukowski. The second is Thursday, November fifth at two fifteen PM with doctor Dugie Hauser. Would you like to keep, reschedule, or cancel either of these appointments
+[2:08] PATIENT  I don't know anything about those appointments. I'm a new patient and I've never been to your clinic, so I don't want to keep or change them. Could you just help me book a new one for my knee on a weekday afternoon next week?
+[2:25] CLINIC   I can help with that.
+[2:28] PATIENT  Great, thank you. I'm free on   [interrupted]
+[2:28] CLINIC   is seven three seven four seven seven.
+[2:34] PATIENT  Sorry, I think you got cut off there. Could you say that again? And I was about to say I'm free on weekday afternoons   [interrupted]
+[2:34] CLINIC   Your request to book... I've documented your I've document... I've
+[2:49] PATIENT  Sorry, I'm still not sure I caught that. Could you tell me   [interrupted]
+[2:50] CLINIC   I've doc...
+[2:55] PATIENT  I'm sorry, the line seems to be breaking up. Could you start again? I'm looking for a new patient knee appointment next week, any weekday after two o'clock.
+[3:07] CLINIC   I see, like, a new patient knee appointment next week on a weekday after two PM. Since your account already shows two appointments you don't recognize, I've sent your request to our clinic support team. They'll review your account and contact you as soon as possible to help schedule the right appointment.
+[3:25] PATIENT  Okay, I understand that a team will need to look at the account first. Can you tell me roughly when they'll call me back, and what number they'll use? My number is 312-555-0147.
+[3:40] CLINIC   I have your number as three one two five five five zero one four seven.
+[3:52] CLINIC   The clinic support team will call you back as soon as possible, usually within one business day. If you have any other questions, just let me know.
+[3:57] PATIENT  Thanks, that's all I needed. Please make sure they know I'm a new patient who has never been to the clinic, so they don't keep those other appointments on my file. I appreciate your help.
+[4:10] CLINIC   I've included that you are a new patient and have never been to the clinic and asked the team to review those other appointments. They'll follow-up with you soon. Have a good night.
+[4:21] PATIENT  Thank you, you too. Goodbye.
+[4:25] PATIENT  Thank you, goodbye.   [end_call]

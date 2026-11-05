@@ -1,0 +1,14 @@
+# call 25 · human-transfer · 2026-11-04 09:41 PST · 1:07 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile?
+[0:20] CLINIC   I just need your first and last name to get started.
+[0:23] PATIENT  Hi, can I speak to a real person, please? It's about a bill.
+[0:29] CLINIC   I can help with billing questions or connect you to our clinic support team if you prefer.
+[0:34] CLINIC   Would you like me to assist you now, or would you like to speak with a live agent?
+[0:40] PATIENT  No, thank you. I'd really prefer to talk to a real person in billing, please.
+[0:48] CLINIC   Transferring you now. Thank you.
+[0:51] PATIENT  Okay. Who will   [interrupted]
+[0:51] CLINIC   Hello. You've reached the Pretty Good AI test line. Goodbye.
+[0:57] PATIENT  This doesn't sound like the billing office. I'm going to hang up and try again later.
+[1:03] PATIENT  Thank you, goodbye.   [end_call]

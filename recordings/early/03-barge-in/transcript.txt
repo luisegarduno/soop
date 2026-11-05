@@ -1,0 +1,30 @@
+# call 03 · barge-in · 2026-11-03 22:22 PST · 3:24 · close: USER_INITIATED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:24] PATIENT  Sure, it's Priya Shah. I'd really like to book an appointment for my ankle, as early as possible.
+[0:31] CLINIC   Thanks.
+[0:33] CLINIC   Priyasha
+[0:39] PATIENT  Sorry to cut in, I'm on a quick break at work.
+[0:44] CLINIC   No problem. Could you please share your last name?
+[0:47] CLINIC   That way, I can quickly set up your profile and look for the earliest appointment for your ankle.
+[0:53] PATIENT  Shah, S-H-A-H. I'm really in a hurry, so the sooner the better.
+[1:02] CLINIC   Priyasha, is this visit for a new injury or urgent concern with your ankle, a follow-up from a previous visit, or something else?
+[1:09] CLINIC   This helps me book the right type of appointment for you.
+[1:13] PATIENT  It's a new injury. I rolled my left ankle on some stairs about a week ago.
+[1:22] CLINIC   There are several openings tomorrow, Wednesday with either doctor Zede Bigniewicowski or doctor Kelly Noble. Would you like to see a specific doctor, or should I offer you the earliest available time?
+[1:35] PATIENT  Whichever doctor has the earliest morning slot is fine with me. Just give me the earliest one.
+[1:42] CLINIC   The earliest available slot is tomorrow at eight fifteen AM with doctor Zygbingyu Lakowski. Would you like to book that appointment?
+[1:50] PATIENT  Yes, that works, please book the eight fifteen slot tomorrow.
+[1:56] CLINIC   booking your appointment for eight fifteen AM tomorrow with doctor Zygman Ulykowski now. One moment while I confirm it for you.
+[2:04] CLINIC   Your appointment is set.
+[2:04] PATIENT  Okay, thanks.   [interrupted]
+[2:09] PATIENT  Great, thanks. Could you just repeat the day and time for me? I want to make sure I have it right.
+[2:18] CLINIC   Your appointment is tomorrow, Wednesday, November fourth at eight fifteen AM with doctor Zagnu Lacowski at Pivot Point Orthopedics. Would you like a text message with these details?
+[2:30] PATIENT  Yes, a text would be helpful, thanks. Could you also confirm it's the left ankle you have on file?
+[2:39] CLINIC   Your appointment notes mention an ankle injury, but I don't have access to the specific side in the system. You can let the doctor know it's your left ankle when you arrive. If you'd like, I can add a note for the clinic to clarify this before your visit. Would you like me to do that?
+[2:53] PATIENT  Yes, please add a note that it's my left ankle. Thanks.
+[3:07] CLINIC   I've added a note for the clinic that your injury is to your left ankle. The team will see this before your appointment. Let me know if you need anything else.
+[3:15] PATIENT  Thanks, that's all I needed. Bye now.   [end_call]
+[3:20] CLINIC   You're all set.
+[3:23] CLINIC   Take care, and have a good day.

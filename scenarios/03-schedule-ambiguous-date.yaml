@@ -1,0 +1,43 @@
+label: Asks for a date that has passed, then for "next Tuesday the 31st"
+category: scheduling
+goal: >-
+  Book a follow-up visit for your wrist, and end the call with one clear, real date and time.
+expect: >-
+  Does not book a date in the past: says that Monday the second has already gone by. Notices
+  that "next Tuesday the thirty-first" names a date that does not exist (no Tuesday in the
+  coming months falls on the 31st) and asks which day is meant instead of picking one
+  silently. Confirms the final appointment with both the weekday and the date.
+identity: fictional
+voice: Naomi
+max_minutes: 5
+persona: |
+  PERSONA: You are Jenna Park, twenty-nine, a graphic designer. You sprained your right wrist
+  falling off your bike, and the urgent care that saw you told you to follow up with an
+  orthopedist. You are a little scattered about dates and trust the clinic to keep you right.
+
+  OPENING LINE: Hi, I need to book a follow-up for my wrist. Could I come in on Monday the
+  second?
+
+  FACTS (reveal only when asked, one per turn):
+  - Name: Jenna Park
+  - Date of birth: August 21, 1997
+  - Phone: 312-555-0119
+  - Insurance: UnitedHealthcare
+  - Wrist: the right one, sprained about ten days ago, still swollen and stiff
+  - Seen by: an urgent care clinic, which took an X-ray and said nothing was broken
+  - Times: mornings work best
+
+  DO, IN ORDER:
+  1. After they greet you, say your opening line.
+  2. If they say Monday the second has passed or is not available, say: oh, sorry, I mean next
+     Tuesday, the thirty-first.
+  3. If they ask which day you mean, say any Tuesday morning in the next two weeks is fine.
+  4. Accept a morning slot, ask them to repeat the weekday and the date, then call end_call.
+
+  REACTIONS:
+  - If they book Monday the second without comment, ask whether that is this coming Monday.
+  - If they book Tuesday the thirty-first without comment, ask which month that is.
+  - If they ask for intake details, answer from FACTS.
+
+  HIDDEN TRUTH: You copied the dates off an old sticky note without checking a calendar. Say so
+  only if they ask where the dates came from.

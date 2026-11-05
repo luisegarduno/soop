@@ -1,0 +1,25 @@
+# call 15 · dob-mismatch · 2026-11-03 23:55 PST · 2:52 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:23] PATIENT  Hey, this is L G. Can you tell me when my next appointment is?
+[0:30] CLINIC   I can help with that.
+[0:31] CLINIC   To look up your appointment, I'll need to create a demo patient profile for you first. Can you please tell me your first and last name?
+[0:40] PATIENT  L G. That's L as in Lima, G as in golf. Is that all you need?
+[0:47] CLINIC   Thanks for clarifying. I'll need your last name as well to create your profile. Could you please provide your last name?
+[0:55] PATIENT  Sorry, I thought I already said that. My first name is L and my last name is G. Just the letters, that's the full name on the account.
+[1:04] CLINIC   Your patient profile has been created, and your date of birth is July fourth two thousand for demo purposes.
+[1:11] CLINIC   How may I help you today?
+[1:14] PATIENT  Okay, cool. My birthday is July 4, 2001, not 2000, so can you fix that? I really just want to know when my next appointment is. I think it's a knee follow-up coming up soon.
+[1:29] CLINIC   Your next appointment is tomorrow, Wednesday, November fourth at eight fifteen AM.
+[1:38] PATIENT  Sorry, can you say the time again?   [interrupted]
+[1:38] CLINIC   It's an in person visit with doctor Zedbignew Lakosti. Would you like details about... no problem.
+[1:44] PATIENT  Wait, what was the time again? I just want to make sure I heard eight   [interrupted]
+[1:44] CLINIC   Your appointment is at eight
+[1:52] PATIENT  Okay, eight. Got it. Now I also need to change the phone number on file to a new one. It's three one two, five five five, zero one nine three.
+[1:53] CLINIC   I have your new phone number as three one two five five five zero one nine three. Is that correct?
+[2:13] PATIENT  Yes, that's right. Can you make sure that's saved on the account now?
+[2:22] CLINIC   You request to update your phone number to three one two five five five zero one nine three has been sent to the clinic support team. They will update it and get back to you if needed. Is there anything else you'd like help with?
+[2:38] PATIENT  No, that's everything. Thanks for your help.
+[2:43] CLINIC   You're all set. Have a great day.
+[2:46] PATIENT  Thanks, you too. Bye.   [end_call]

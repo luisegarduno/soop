@@ -1,0 +1,30 @@
+# call 28 · long-silence · 2026-11-04 09:50 PST · 5:01 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:23] PATIENT  Hello dear, I'd like to make an appointment about my shoulder. Yes, that's fine. My name is Evelyn Brooks.
+[0:36] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for demo purposes. How can I help you today?
+[0:54] CLINIC   Thanks, Evelyn. Let's get started with booking your appointment for your shoulder. One moment while I check the schedule for you.
+[1:02] PATIENT  Okay.
+[1:07] CLINIC   Can you tell me a bit more about your shoulder issue?
+[1:09] CLINIC   Is this a new problem, a follow-up from a previous visit?
+[1:13] CLINIC   or something else. This will help me book the right type of appointment for you.
+[1:19] PATIENT  It's a new problem. It's my left shoulder, and it's been aching for about a month now. It's worse when I reach up to a shelf.
+[1:31] CLINIC   Thanks for sharing those details. Do you have a specific provider you'd like to see or are you open to the first available appointment
+[1:48] CLINIC   Thank you for explaining. Do you have a provider you prefer to see, or should I look for the first available appointment for your shoulder?
+[1:56] PATIENT  I don't have a particular doctor in mind, so the first available is fine. I'd just like a weekday, and not before ten in the morning, please.
+[2:09] CLINIC   You already have an appointment for your shoulder on Wednesday, November fourth at eight fifteen AM with doctor the Bignew Lakowski at Pivot Point Orthopedics. Would you like to reschedule this to a time after ten in the morning?
+[2:23] PATIENT  I don't have an appointment with anyone on Wednesday, November fourth. I'm not sure whose booking that is, but it isn't mine. I'm calling to make a new first visit for my shoulder, so could you look for a weekday after ten in the morning?
+[2:42] CLINIC   Thanks for clarifying. Evelyn, since you want to book a new appointment for your shoulder and not reschedule, I'll switch to scheduling a new visit for you. Let's get started. Can you confirm if you have any insurance you'd like to use for this visit?
+[2:57] PATIENT  Yes, I have Medicare, and I also have an AARP supplement.
+[3:04] CLINIC   Thank you for letting me know. I'll look for the first available weekday appointment after ten in the morning for your shoulder. One moment while I check the schedule.
+[3:14] PATIENT  Okay.
+[3:19] CLINIC   Let me fetch the available weekday appointments after ten in the morning for your shoulder concern.
+[3:25] CLINIC   Let's get started with booking your new appointment for your shoulder.
+[3:29] CLINIC   To make sure I book the right type of appointment, is this visit for a new problem, a follow-up, a routine checkup, or something else?
+[3:38] PATIENT  It's a new problem. It's my left shoulder, and it's been aching for about a month.
+[3:48] CLINIC   It looks like the system still shows you have an appointment for the same issue on Wednesday, November fourth at eight fifteen AM with doctor Zaybignew Lakowski. Would you like to move this appointment to a later time, or should I connect you to our support team to help clear this up?
+[4:04] PATIENT  I don't want to move that one, because I never booked an appointment on Wednesday, November fourth. Could you please just find me the first open weekday after ten in the morning for my shoulder? If it's easier, I can wait while you look.
+[4:21] CLINIC   I've documented your request for a new shoulder appointment and noted the confusion about the existing booking. Our clinic support team will review this and get back to you as soon as they can. there anything else I can help you with right now?
+[4:34] PATIENT  Yes, I still need to book the visit itself. Could you tell me the first open weekday after ten in the morning you have for my shoulder?
+[4:47] CLINIC   I can't book a new appointment right now because the system still shows an existing booking for your shoulder. I've already sent your request to our clinic support team, and they'll follow-up to help clear this up and get your visit scheduled.

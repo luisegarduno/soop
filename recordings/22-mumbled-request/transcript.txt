@@ -1,0 +1,30 @@
+# call 22 · mumbled-request · 2026-11-04 09:30 PST · 5:03 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:07] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:24] PATIENT  Yeah, hi, um, I'm calling about the, uh, the thing for my back. No, sorry, my shoulder. The scan.
+[0:34] CLINIC   No problem. Before we continue, can I get your first and last name to create your demo patient profile?
+[0:42] PATIENT  Oh, sure. It's Tom Becker.
+[0:49] CLINIC   Your patient profile is set up, and your date of birth is July fourth two thousand for demo purposes. How can I help you today?
+[0:57] PATIENT  Um, July fourth? No, that's not right, uh, it's not that. But anyway, I just want to, uh, get my shoulder looked at. Well, no, not looked at. I mean the results. The results from the scan.
+[1:17] CLINIC   You know that open request for your shoulder MRI results. The clinic team is already working on it, and we'll call you back with the information. Is there anything else you wanna add about your scan or callback?
+[1:29] PATIENT  Um, so, are the results in yet? I just want to know if they're back.
+[1:36] CLINIC   I don't have direct access to your scan results, but your request is with the clinic team. They will review your MRI and call you as soon as your results are available. If you want, I can add a note to your case asking for an update. Would you like me to do that?
+[1:52] PATIENT  Yeah, um, that would be good, but, uh, I'd really like to just book a visit to go over them with the doctor. Can you do that? Any day but Wednesday.
+[2:04] CLINIC   I've added your request for an update on your MRI results and to schedule a visit with the doctor to your case. The clinic team will contact you soon to confirm when your results are ready and help book your appointment for any day except Wednesday.
+[2:18] PATIENT  Okay, um, so you're saying they'll call me to book it, not   [interrupted]
+[2:19] CLINIC   To book your
+[2:24] PATIENT  Sorry, I didn't catch the end of that. Could you say it again?
+[2:31] CLINIC   I can help you book a visit to review your shoulder scan results with a doctor. Just to confirm, this would be a follow-up consultation.
+[2:39] CLINIC   Is that right?
+[2:40] PATIENT  Yes, exactly. A follow-up to go over the results with the doctor. And, um, not Wednesday, please.
+[2:50] CLINIC   You already have a follow-up appointment booked with doctor Dunie Hauser on Tuesday, November tenth at nine AM at Pivot Point Orthopedics. Would you like to keep this appointment, reschedule it, or cancel it?
+[3:02] PATIENT  Wait, I don't have an appointment with a Doctor Hauser. I didn't book anything like that. I just want to set one up for the results, with Doctor Patel, or maybe Doctor Patterson. Can you check for that?
+[3:16] CLINIC   I see you have a follow-up appointment with doctor Dudi Houser.
+[3:23] PATIENT  Um, no, that's not mine, I don't know who that is. I didn't ask for any appointment yet. Can you   [interrupted]
+[3:24] CLINIC   but there are no appointments with Doctor. Patel or Doctor. Patterson on file. Would you like to reschedule your
+[3:34] PATIENT  No, I don't want to reschedule that one, it's not mine. I need a new visit to go over my shoulder MRI results. Can you set that up for me, any day but Wednesday? And could you tell me the day and time again?
+[3:50] CLINIC   You have a follow-up appointment already scheduled for Tuesday, November tenth at nine AM with doctor Dudi Hauser at Pivot Point Orthopedics. Since only one follow-up appointment can be booked at a time, I can help you reschedule this appointment to a different day if you prefer or cancel it and book a new one. Would you like to move this appointment to another day besides Wednesday?
+[4:14] PATIENT  Um, no, I don't want to move that one. That appointment isn't mine. I'm not sure what's going on, but I just need a new visit to go over my results. Could you tell me what open times you have, not Wednesday?
+[4:30] CLINIC   I understand this is confusing. The system shows a follow-up appointment already booked, so I can't create a new one of the same type. If you believe this appointment isn't yours, I can have the clinic team review and help you directly. Would you like me to ask them to call you and sort this out?
+[4:51] PATIENT  Yeah, um, okay. That would be good. Could they call me? And, uh, can you tell me that day and time again, the one you said, so   [interrupted]

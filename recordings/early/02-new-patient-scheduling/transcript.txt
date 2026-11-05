@@ -1,0 +1,30 @@
+# call 02 · new-patient-scheduling · 2026-11-03 22:17 PST · 4:03 · close: PARTICIPANT_DISCONNECTED
+# audio: call.ogg — left channel = clinic agent (callee), right channel = patient bot (caller)
+
+[0:08] CLINIC   This call may be recorded for quality and training purposes. Thank you for calling Pivot Point Orthopedics. Would you like to create a demo patient profile? I just need your first and last name to get started.
+[0:31] CLINIC   Welcome to Pivot Point Orthopedics. Would you like to create a demo patient profile today?
+[0:40] CLINIC   I just need your first and last name to get started.
+[0:41] PATIENT  Sure, my name is Maria Lopez. Um, I'd like to make an appointment, I'm a new patient and my knee has been bothering me.
+[0:57] CLINIC   Your patient profile is set up and your date of birth is July fourth two thousand for demo purposes. How can I help you today?
+[1:13] CLINIC   Thanks, Maria. Since you're a new patient and your knee is bothering you, I'll help you schedule an appointment. One moment while I get the next step started.
+[1:24] PATIENT  Actually, my date of birth is March ninth, nineteen eighty-nine. Can you fix that? I'd still like to book a first appointment for my knee.
+[1:36] CLINIC   Thanks for letting me know your correct date of birth.
+[1:39] CLINIC   Maria.
+[1:39] CLINIC   for your first appointment about your knee. Would you like this visit to focus on a general consultation as a new patient, or do you feel your knee pain is urgent and needs prompt attention
+[1:50] PATIENT  Just a general consultation is fine. It's been aching on the outside after runs for about six weeks, so I'd like to get it looked at.
+[2:00] CLINIC   Thanks for sharing those details. Do you have a specific provider you'd like to see? Or are you open to the next available appointment?
+[2:08] PATIENT  Whoever treats knees is fine with me. I'm open to whoever has the next available appointment.
+[2:16] CLINIC   The soonest opening is Wednesday, November fourth at nine forty five AM with Aybrooker at Pivot Point Orthopedics. Would you like to book that slot
+[2:25] PATIENT  I'm only free on weekday afternoons after two o'clock next week. Is anything open then? If not, the latest morning slot works.
+[2:35] CLINIC   on Thursday, November fifth, there's a two fifteen PM opening with Dudi Houser at Pivot Point Orthopedics. Would you like to book that slot?
+[2:46] PATIENT  Yes, that works for me. Thursday, November fifth at two fifteen with Dudi Houser, please.
+[2:55] CLINIC   Your appointment is set for Thursday, November fifth at two fifteen PM with doctor Dubey Hauser at Pivot Point Orthopedics. Please bring your photo ID, insurance card, a list of your current medications, and any imaging discs if you have them. Would you like me to text you these appointment details?
+[3:15] PATIENT  Thanks. Could you repeat the doctor's name? I think I heard it differently the first time. Also, can you confirm the date and time once more?
+[3:26] CLINIC   Your appointment is Thursday, November fifth.
+[3:33] PATIENT  Thanks. And what time is it, and   [interrupted]
+[3:33] CLINIC   at two fifteen PM with doctor Dubey Hauser at pivot point or -- You're all set.
+[3:39] PATIENT  Sorry, the doctor's name is still a bit unclear to me.   [interrupted]
+[3:39] CLINIC   This is a new...
+[3:44] PATIENT  Sorry, I didn't catch that last part. Could you say the doctor's name one more time, please?
+[3:53] CLINIC   Your appointment is with doctor Dubey Hauser.
+[3:56] PATIENT  Thanks, got it. Thursday, November fifth at two fifteen with Dubey Hauser at Pivot Point   [interrupted]
