@@ -8,6 +8,8 @@ timestamp, and fixed.
 - [Codebase map](codebase-map/index.md): what starts a call, how one reply moves through speech
   to text, Claude and text to speech, and where a person stays in charge of the bug report.
   Every part links to its code.
+- [Where Claude drafts bug candidates](codebase-map/index.md#node=reviewer): the map, opened on
+  the call reviewer with its flow traced.
 - [Architecture](architecture.md): why each part was chosen, and the dated log of what each
   round of calls changed.
 - [The repository on GitHub](https://github.com/luisegarduno/soop): setup, the scenarios, the
