@@ -1,0 +1,56 @@
+site_name: soop
+site_description: A patient-simulator voice bot that phones a clinic's AI agent to find bugs
+# Where the site will be served is not decided. Instant navigation does nothing without a
+# site_url, so this is the address GitHub Pages would give the repo. Change it when a home is chosen.
+site_url: https://luisegarduno.github.io/soop/
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+  - privacy # downloads the theme's web fonts at build time and serves them from the site
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - admonition
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/luisegarduno/soop
+      name: soop on GitHub
+
+exclude_docs: |
+  codebase-map/icons/README.md
+
+watch:
+  - golden-docs
+
+nav:
+  - Home: index.md
+  - Architecture: architecture.md
+  - Codebase map: codebase-map/index.md
