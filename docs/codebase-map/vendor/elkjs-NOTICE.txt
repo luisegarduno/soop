@@ -1,0 +1,21 @@
+elkjs 0.12.1
+============
+
+The two JavaScript files in this directory are from elkjs 0.12.1, the JavaScript build of the
+Eclipse Layout Kernel (ELK). The codebase map uses them to lay out its graph.
+
+Source:   https://github.com/kieler/elkjs
+Fetched:  https://cdn.jsdelivr.net/npm/elkjs@0.12.1/lib/ on 2026-11-05
+Licence:  EPL-2.0 OR GPL-3.0-or-later. Used here under the Eclipse Public License 2.0, whose
+          text is in EPL-2.0.txt beside this file
+          (from https://www.eclipse.org/org/documents/epl-2.0/EPL-2.0.txt).
+
+The files are unmodified copies of the published package.
+
+File                  Bytes      SHA-256
+elk-api.js            9782       ccca46175c05bbd280b5de6c9853103711e52c666a101f145b717e345363e24d
+elk-worker.min.js     1631868    dca3a19d9ec37f5634bf5876b4ebd2455c3f43f0d32570136c13c13edaba9bfb
+
+elk-api.js is loaded on the map page and starts elk-worker.min.js in a Web Worker. To update,
+fetch both files from the same new version, update this notice, and raise CACHE_VERSION in
+../layout.js.
