@@ -1,5 +1,5 @@
 // Layout: turns the folded model into two rounds of ELK graphs and ELK's answer into absolute
-// geometry. Everything down to audit() has no DOM. The browser-only part at the bottom loads ELK
+// geometry. Everything down to placeTags() has no DOM. The browser-only part at the bottom loads ELK
 // in a Web Worker and caches each mode's geometry for the tab.
 
 import { hash } from './graph.js';
@@ -219,6 +219,116 @@ export function audit(model, geometry) {
     }
   }
   return count;
+}
+
+const TAG_GAP = 3; // px a kind tag keeps from a card, a pill and another tag
+const TAG_END = 6; // px a tag keeps from the ends of its run, so it leaves the arrowhead clear
+const TAG_STEP = 6; // px between the places a tag tries
+const TAG_ASIDE = 48; // px a tag may shift sideways from a run when no place centred on it is free
+const TAG_ASIDE_SLIDE = 24; // px a tag that has shifted sideways may still slide along the run
+const TAG_ON_LINE = 1; // px inside a shifted tag's box that its own line must still run
+
+const overlaps = (a, b, gap = 0) =>
+  a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/** Whether a route runs through a box, at least `inset` px inside it. Its runs are orthogonal. */
+function runsThrough(points, box, inset) {
+  const [x0, x1] = [box.x + inset, box.x + box.w - inset];
+  const [y0, y1] = [box.y + inset, box.y + box.h - inset];
+  for (let k = 0; k + 1 < points.length; k++) {
+    const [p, q] = [points[k], points[k + 1]];
+    const acrossX = Math.min(p[0], q[0]) <= x1 && Math.max(p[0], q[0]) >= x0;
+    if (acrossX && Math.min(p[1], q[1]) <= y1 && Math.max(p[1], q[1]) >= y0) return true;
+  }
+  return false;
+}
+
+/**
+ * A route's straight runs as { p, q, length }, longest first. ELK routes edges orthogonally, so a
+ * run is horizontal or vertical. Points that carry on in the same direction are merged, so a line
+ * that crosses a group's border is one run, not two.
+ */
+function straightRuns(points) {
+  const runs = [];
+  for (let k = 0; k + 1 < points.length; k++) {
+    const [p, q] = [points[k], points[k + 1]];
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (length <= 0.5) continue;
+    const dir = [Math.sign(Math.round(q[0] - p[0])), Math.sign(Math.round(q[1] - p[1]))];
+    const last = runs.at(-1);
+    if (last && last.dir[0] === dir[0] && last.dir[1] === dir[1]) {
+      last.q = q;
+      last.length = Math.hypot(q[0] - last.p[0], q[1] - last.p[1]);
+    } else {
+      runs.push({ p, q, length, dir });
+    }
+  }
+  return runs.sort((a, b) => b.length - a.length); // stable: equal lengths keep route order
+}
+
+/**
+ * Where each edge's kind tag sits, so that no tag overlaps a card, a pill or another tag.
+ * `sizes` is [{ i, w, h }], one per edge that has a tag. A tag always sits on its own edge: first
+ * at the middle of the longest run, then slid along it, then on the next longest run, and so on.
+ * Where no such place is free it may shift sideways, as little as it can, but only to a place its
+ * own line still runs through. An edge with no room for that gets no tag (a short edge between two
+ * cards, narrower than the tag): a tag beside its line reads as the name of a neighbouring edge.
+ * Tags with the fewest free places are placed first.
+ *
+ * Returns { boxes: Map i -> { x, y, w, h }, hidden }. `hidden` counts the edges left without a
+ * tag.
+ */
+export function placeTags(geometry, sizes) {
+  const routes = new Map(geometry.edges.map((edge) => [edge.i, edge.points]));
+  const fixed = [...geometry.cards, ...geometry.labels];
+  const isFree = (box) => !fixed.some((other) => overlaps(box, other, TAG_GAP));
+
+  const options = sizes.map(({ i, w, h }) => {
+    const route = routes.get(i) ?? [];
+    const on = []; // places centred on the line
+    const aside = []; // places shifted sideways, with how far
+    for (const { p, q, length, dir } of straightRuns(route)) {
+      const reach = dir[0] ? w / 2 : h / 2; // how far the tag reaches along the run
+      const room = Math.max(0, length / 2 - reach - TAG_END);
+      const slides = [0];
+      for (let d = TAG_STEP; d <= room; d += TAG_STEP) slides.push(d, -d);
+      const at = (slide, step) => {
+        const t = 0.5 + slide / length;
+        const cx = p[0] + (q[0] - p[0]) * t - dir[1] * step;
+        const cy = p[1] + (q[1] - p[1]) * t + dir[0] * step;
+        return { x: cx - w / 2, y: cy - h / 2, w, h };
+      };
+      for (const slide of slides) on.push(at(slide, 0));
+      for (let step = TAG_STEP; step <= TAG_ASIDE; step += TAG_STEP) {
+        for (const slide of slides.filter((d) => Math.abs(d) <= TAG_ASIDE_SLIDE)) {
+          aside.push({ step, box: at(slide, step) }, { step, box: at(slide, -step) });
+        }
+      }
+    }
+    aside.sort((a, b) => a.step - b.step); // stable: nearer the line first, then the longer run
+    const onFree = on.filter(isFree);
+    const asideFree = aside
+      .map((place) => place.box)
+      .filter((box) => runsThrough(route, box, TAG_ON_LINE) && isFree(box));
+    return { i, onFree, free: [...onFree, ...asideFree] };
+  });
+
+  const boxes = new Map();
+  const placed = [];
+  let hidden = 0;
+  options.sort(
+    (a, b) => a.onFree.length - b.onFree.length || a.free.length - b.free.length || a.i - b.i,
+  );
+  for (const { i, free } of options) {
+    const box = free.find((b) => !placed.some((other) => overlaps(b, other, TAG_GAP)));
+    if (!box) {
+      hidden++; // no room on its own line; the edge's tooltip and the panel still name its kind
+      continue;
+    }
+    boxes.set(i, box);
+    placed.push(box);
+  }
+  return { boxes, hidden };
 }
 
 // --- Browser only ---
