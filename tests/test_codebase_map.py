@@ -7,6 +7,8 @@ import validate_map
 
 MAP = Path("docs/codebase-map/soop-map.json")
 ICONS = MAP.parent / "icons"
+PAGE = MAP.parent / "index.md"
+REPO_URL = "https://github.com/luisegarduno/soop/blob/main/"
 REPO = Path(".")
 
 
@@ -82,6 +84,113 @@ def test_the_icon_manifest_prefers_svg_and_ignores_other_files(tmp_path):
         "c.example": "c.example.png",
     }
     assert validate_map.icon_manifest(tmp_path / "missing") == "{}\n"
+
+
+# --- The no-JavaScript list ---
+
+
+def test_the_page_fallback_matches_the_map(doc):
+    page = PAGE.read_text(encoding="utf-8")
+    assert validate_map.with_fallback(page, doc) == page, (
+        "run: uv run python scripts/validate_map.py --emit-fallback"
+    )
+
+
+def fallback_block(page):
+    start = page.index(validate_map.FALLBACK_START) + len(validate_map.FALLBACK_START)
+    return page[start : page.index(validate_map.FALLBACK_END)]
+
+
+def test_the_list_names_every_node_once_under_its_kind(doc):
+    block = validate_map.fallback_html(doc, REPO_URL)
+    assert block.count("<li>") == len(doc["graph"]["nodes"]) == 44
+    headings = [line for line in block.splitlines() if line.startswith("<h2>")]
+    # In kind order; the map has no scheduled job, so that heading is left out.
+    assert headings == [
+        "<h2>Entry points</h2>",
+        "<h2>Agents</h2>",
+        "<h2>Models</h2>",
+        "<h2>Tools</h2>",
+        "<h2>Services</h2>",
+        "<h2>Stores</h2>",
+        "<h2>External systems</h2>",
+    ]
+    assert "\n\n" not in block  # a blank line would end Markdown's raw HTML block
+
+
+def test_a_list_entry_links_its_code_and_escapes_its_text(doc):
+    block = validate_map.fallback_html(doc, REPO_URL)
+    assert (
+        '<li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/cli.py#L253">'
+        "soop call</a> (uv run soop call &lt;scenario&gt;): One call end to end:"
+    ) in block
+    # A directory links to /tree/, and a node with no sourceRef has no link.
+    assert '<a href="https://github.com/luisegarduno/soop/tree/main/scenarios/">' in block
+    assert "<li>Human verification (listens at the cited timestamp): A person plays" in block
+
+
+def test_the_list_escapes_markup_in_the_data(doc):
+    patient(doc)["label"] = "<b>Patient</b>"
+    patient(doc)["sourceRef"] = 'src/soop/patient.py:109"onclick="x'
+    block = validate_map.fallback_html(doc, REPO_URL)
+    assert "<b>" not in block
+    assert "&lt;b&gt;Patient&lt;/b&gt;" in block
+    assert '"onclick' not in block
+
+
+@pytest.mark.parametrize(
+    ("page", "problem"),
+    [
+        ('<div data-repo="https://example.com/blob/main/"></div>', "markers"),
+        (
+            "<div data-src='m.json'>\n<!-- map-fallback:start -->\n<!-- map-fallback:end -->",
+            "data-repo",
+        ),
+        (
+            '<div data-repo="">\n<!-- map-fallback:start -->\n<!-- map-fallback:end -->',
+            "data-repo",
+        ),
+    ],
+)
+def test_a_page_without_markers_or_data_repo_cannot_take_the_list(doc, page, problem):
+    with pytest.raises(validate_map.FallbackError, match=problem):
+        validate_map.with_fallback(page, doc)
+
+
+def test_the_command_writes_the_list_into_the_page(tmp_path, doc, capsys):
+    (tmp_path / "map.json").write_text(json.dumps(doc), encoding="utf-8")
+    page = tmp_path / "index.md"
+    page.write_text(
+        f'<div data-repo="{REPO_URL}">\n<noscript>\n'
+        "<!-- map-fallback:start -->\nSTALE LIST\n<!-- map-fallback:end -->\n</noscript>\n</div>\n",
+        encoding="utf-8",
+    )
+    assert validate_map.main([str(tmp_path / "map.json"), "--emit-fallback"]) == 0
+    written = page.read_text(encoding="utf-8")
+    assert "STALE LIST" not in written
+    assert fallback_block(written) == "\n" + validate_map.fallback_html(doc, REPO_URL) + "\n"
+    assert written.endswith("<!-- map-fallback:end -->\n</noscript>\n</div>\n")
+    assert "wrote the list of 44 nodes" in capsys.readouterr().out
+
+
+def test_the_command_writes_no_list_for_a_broken_map(tmp_path, doc, capsys):
+    patient(doc)["label"] = "x" * 29
+    (tmp_path / "map.json").write_text(json.dumps(doc), encoding="utf-8")
+    page = tmp_path / "index.md"
+    original = (
+        f'<div data-repo="{REPO_URL}">\n<!-- map-fallback:start -->\n<!-- map-fallback:end -->'
+    )
+    page.write_text(original, encoding="utf-8")
+    assert validate_map.main([str(tmp_path / "map.json"), "--emit-fallback"]) == 1
+    assert page.read_text(encoding="utf-8") == original
+
+
+def test_the_command_names_the_page_when_it_has_no_markers(tmp_path, doc, capsys):
+    (tmp_path / "map.json").write_text(json.dumps(doc), encoding="utf-8")
+    (tmp_path / "index.md").write_text("# No list here\n", encoding="utf-8")
+    assert validate_map.main([str(tmp_path / "map.json"), "--emit-fallback"]) == 1
+    err = capsys.readouterr().err
+    assert str(tmp_path / "index.md") in err and "markers" in err
 
 
 # --- Contract rules ---
