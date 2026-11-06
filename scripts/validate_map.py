@@ -10,6 +10,10 @@ After adding or removing a logo in icons/, rewrite the list the viewer reads:
 
     uv run python scripts/validate_map.py --emit-icons
 
+After any change to the map, rewrite the list that the map's page shows without JavaScript:
+
+    uv run python scripts/validate_map.py --emit-fallback
+
 It collects every problem instead of stopping at the first, so an author can fix the file in one
 pass. Each message names the node, edge or key it is about. Errors fail the check; warnings
 (a group of an awkward size, a `sourceRef` landing on a blank or comment line, a domain with no
@@ -22,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import html
 import json
 import re
 import sys
@@ -31,6 +36,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 DEFAULT_MAP = Path("docs/codebase-map/soop-map.json")
 NODE_KINDS = ("entry", "cron", "agent", "model", "tool", "service", "store", "external")
@@ -457,6 +463,94 @@ def icon_manifest(icons: Path) -> str:
     return json.dumps(dict(sorted(files.items())), indent=2) + "\n"
 
 
+FALLBACK_START = "<!-- map-fallback:start -->"
+FALLBACK_END = "<!-- map-fallback:end -->"
+# The page's list has one heading per node kind, in this order.
+KIND_HEADINGS = {
+    "entry": "Entry points",
+    "cron": "Scheduled jobs",
+    "agent": "Agents",
+    "model": "Models",
+    "tool": "Tools",
+    "service": "Services",
+    "store": "Stores",
+    "external": "External systems",
+}
+_DATA_REPO = re.compile(r"""\bdata-repo=(?:"([^"]*)"|'([^']*)')""")
+
+
+class FallbackError(Exception):
+    """The page beside the map cannot take the list (no markers, or no data-repo)."""
+
+
+def code_url(repo: str, ref: str) -> str:
+    """The code link for a `sourceRef`, as the viewer builds it (codeUrl() in map.js).
+
+    `repo` is a `/blob/<branch>/` address. `path:N` becomes `path#LN`, and a directory (a path
+    ending in `/`) swaps `/blob/` for `/tree/`.
+    """
+    match = _SOURCE_REF.fullmatch(ref)
+    path, line = (match["path"], match["line"]) if match else (ref, None)
+    base = repo if repo.endswith("/") else repo + "/"
+    if path.endswith("/"):
+        base = base.replace("/blob/", "/tree/", 1)
+    url = base + quote(path, safe="/")
+    return f"{url}#L{line}" if line else url
+
+
+def fallback_html(doc: dict[str, Any], repo: str) -> str:
+    """The no-JavaScript list of every node, grouped by kind, as one block with no blank lines.
+
+    Python-Markdown passes a block of raw HTML through untouched only while it has no blank line.
+    """
+
+    def text(value: object) -> str:  # quotes need escaping only inside an attribute
+        return html.escape(str(value), quote=False)
+
+    name = text(doc.get("project", {}).get("name", "this project"))
+    lines = [
+        f"<p>This page is an interactive map of {name} and needs JavaScript. "
+        "The same parts as a list:</p>"
+    ]
+    nodes = doc["graph"]["nodes"]
+    for kind, heading in KIND_HEADINGS.items():
+        members = [node for node in nodes if node.get("kind") == kind]
+        if not members:
+            continue
+        lines += [f"<h2>{heading}</h2>", "<ul>"]
+        for node in members:
+            label = text(node["label"])
+            if node.get("sourceRef"):
+                href = html.escape(code_url(repo, node["sourceRef"]))
+                label = f'<a href="{href}">{label}</a>'
+            if node.get("sub"):
+                label += f" ({text(node['sub'])})"
+            if node.get("detail"):
+                label += f": {text(node['detail'])}"
+            lines.append(f"<li>{label}</li>")
+        lines.append("</ul>")
+    return "\n".join(lines)
+
+
+def with_fallback(page: str, doc: dict[str, Any]) -> str:
+    """`page` (the map's index.md) with the list between its fallback markers rewritten.
+
+    The repository address comes from the page's own `data-repo`. Raises FallbackError when the
+    markers or `data-repo` are missing.
+    """
+    start, end = page.find(FALLBACK_START), page.find(FALLBACK_END)
+    if start < 0 or end < 0 or end < start:
+        raise FallbackError(
+            f"no {FALLBACK_START} ... {FALLBACK_END} markers to write the list between"
+        )
+    found = _DATA_REPO.search(page)
+    if found is None or not (found[1] or found[2] or "").strip():
+        raise FallbackError("no data-repo address to link the list to the code")
+    repo = html.unescape(found[1] if found[1] is not None else found[2]).strip()
+    head = page[: start + len(FALLBACK_START)]
+    return f"{head}\n{fallback_html(doc, repo)}\n{page[end:]}"
+
+
 def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     keys = Counter(key for key, _ in pairs)
     repeated = [key for key, count in keys.items() if count > 1]
@@ -466,8 +560,9 @@ def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`validate_map.py [MAP] [--repo DIR] [--emit-icons]`: print each problem, return 1 on any
-    error. `--emit-icons` instead rewrites icons/manifest.json beside the map."""
+    """`validate_map.py [MAP] [--repo DIR] [--emit-icons | --emit-fallback]`: print each problem,
+    return 1 on any error. `--emit-icons` instead rewrites icons/manifest.json beside the map.
+    `--emit-fallback` validates, then rewrites the no-JavaScript list in the index.md beside it."""
     parser = argparse.ArgumentParser(description="Check the codebase map against its contract.")
     parser.add_argument(
         "map", nargs="?", type=Path, default=DEFAULT_MAP, help=f"default: {DEFAULT_MAP}"
@@ -480,7 +575,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="write icons/manifest.json beside the map from the logos in icons/, then stop",
     )
+    parser.add_argument(
+        "--emit-fallback",
+        action="store_true",
+        help="after a clean check, rewrite the no-JavaScript list in the index.md beside the map",
+    )
     args = parser.parse_args(argv)
+    if args.emit_icons and args.emit_fallback:
+        parser.error("--emit-icons and --emit-fallback are separate steps; run one at a time")
     shown: str = str(args.map)
 
     if args.emit_icons:
@@ -514,6 +616,31 @@ def main(argv: list[str] | None = None) -> int:
     graph = doc["graph"]
     nodes, edges = len(graph["nodes"]), len(graph["edges"])
     print(f"{shown}: ok: {nodes} nodes, {edges} edges, {warnings}")
+    if args.emit_fallback:
+        return _emit_fallback(args.map.parent / "index.md", doc)
+    return 0
+
+
+def _emit_fallback(page: Path, doc: dict[str, Any]) -> int:
+    try:
+        text = page.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"{page}: error: cannot read the page that holds the list: {e}", file=sys.stderr)
+        return 1
+    try:
+        updated = with_fallback(text, doc)
+    except FallbackError as e:
+        print(f"{page}: error: {e}", file=sys.stderr)
+        return 1
+    if updated == text:
+        print(f"{page}: the list is up to date")
+        return 0
+    try:
+        page.write_text(updated, encoding="utf-8")
+    except OSError as e:
+        print(f"{page}: error: cannot write the list: {e}", file=sys.stderr)
+        return 1
+    print(f"{page}: wrote the list of {_plural(len(doc['graph']['nodes']), 'node')}")
     return 0
 
 
