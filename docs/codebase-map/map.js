@@ -6,7 +6,7 @@
 // (data-state, data-cards, data-overlaps, ...), so a check can read them instead of judging pixels.
 
 import { KINDS, MapError, prepare, trace } from './graph.js';
-import { audit, layout, release } from './layout.js';
+import { audit, layout, placeTags, release } from './layout.js';
 
 const HERE = new URL('.', import.meta.url);
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -16,7 +16,14 @@ const REVEAL_MARGIN = 24; // px a card keeps from the stage's edge when panned i
 const PANEL_GAP = 12; // px the map keeps clear round the open panel
 const PILL_GROW = 64; // px a traced pill may grow to each side to fit its kind
 const PILL_GAP = 4; // px two traced pills keep between them
-const WIDE = 768; // px; on a narrower stage the panel does not take room from the map
+// px; on a narrower stage the panel is a bottom sheet, and the first view frames one group.
+// map.css has the same width in a container query on the stage.
+const WIDE = 768;
+const SHEET_ROOM = 120; // px of stage the sheet must leave above it before the map moves up
+const SIDE_ROOM = 240; // px of stage the side panel must leave beside it before the map moves left
+const TAG_FONT = '600 10px'; // .sm-tag in map.css: weight and size
+const TAG_BOX = { pad: 14, slack: 4, h: 16 }; // padding and border, a margin for font swaps, height
+const AGENT_SPIN = 8; // s; one turn of an agent card's border (map.css)
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 2.5;
 const ZOOM_STEP = 1.25; // the - and + buttons
@@ -155,23 +162,25 @@ function codeUrl(repo, ref) {
   }
 }
 
-/** The middle of a route's longest segment, where an edge's kind tag sits. */
-function middleOfLongest(points) {
-  let best = null;
-  let length = -1;
-  for (let k = 0; k + 1 < points.length; k++) {
-    const [p, q] = [points[k], points[k + 1]];
-    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (d > length) [length, best] = [d, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]];
+let measure; // a 2D canvas context, kept for measuring tag text
+
+/** The width of a kind tag's box for this text, in the page's own font. */
+function tagWidth(text, family) {
+  measure ??= document.createElement('canvas').getContext('2d');
+  let width = text.length * 6.5; // no canvas: a generous guess for 10 px semibold
+  if (measure) {
+    measure.font = `${TAG_FONT} ${family}`;
+    width = measure.measureText(text).width;
   }
-  return best;
+  return Math.ceil(width) + TAG_BOX.pad + TAG_BOX.slack;
 }
 
 /**
- * How far a traced pill may grow to each side of its box: up to PILL_GROW, less where another pill
- * or a card is level with it. Two pills share the gap between them, so both can grow at once.
+ * How far a traced pill may grow to each side of its box: up to PILL_GROW, less where another
+ * pill, a card or a kind tag is level with it. Two pills share the gap between them, so both can
+ * grow at once.
  */
-function pillRoom(box, labels, cards) {
+function pillRoom(box, labels, cards, tags = []) {
   const room = { left: PILL_GROW, right: PILL_GROW };
   const limit = (other, share) => {
     if (other === box || other.y >= box.y + box.h || other.y + other.h <= box.y) return;
@@ -181,6 +190,7 @@ function pillRoom(box, labels, cards) {
   };
   for (const other of labels) limit(other, 0.5);
   for (const other of cards) limit(other, 1);
+  for (const other of tags) limit(other, 1);
   return room;
 }
 
@@ -257,6 +267,7 @@ class MapView {
     this.geometry = null;
     this.view = { x: 0, y: 0, k: 1 };
     this.moved = false; // the reader has panned or zoomed since the last fit
+    this.framing = 'first'; // 'first' until the reader asks for the whole map ('all')
     this.token = 0; // the latest show(); an older one that finishes late draws nothing
     this.pointers = new Map();
     this.gesture = null;
@@ -272,7 +283,7 @@ class MapView {
     this.matchId = null; // the match Enter last centred
 
     el.querySelector(':scope > .sm-app')?.remove();
-    this.fallback = h('div', { class: 'sm-fallback', role: 'alert', hidden: true });
+    this.fallback = h('div', { class: 'sm-fallback', hidden: true });
     this.app = h('div', { class: 'sm-app' }, this.fallback);
     el.append(this.app);
     el.dataset.state = 'loading';
@@ -397,10 +408,12 @@ class MapView {
     const focused = document.activeElement;
     const card = this.world.contains(focused) ? focused.closest('.sm-card')?.dataset.id : null;
     const chip = card && focused.closest('.sm-chip')?.dataset.id;
+    const first = !this.geometry;
     this.render(geometry, withLabels);
     this.stage.removeAttribute('aria-busy');
     this.status.hidden = true;
-    this.fit();
+    if (first) this.frameFirst();
+    else this.fit(); // the Labels toggle: the other layout, seen whole
     if (card) this.focusTarget(card, chip)?.focus({ preventScroll: true });
     this.el.dataset.state = 'ready';
   }
@@ -410,9 +423,34 @@ class MapView {
     console.error('soop-map:', error);
     const message = error instanceof MapError ? error.message : error?.message || String(error);
     this.el.dataset.state = 'error';
-    const text = `The map could not be drawn: ${message}`;
-    this.fallback.replaceChildren(h('p', { class: 'sm-error', text }));
+    const list = this.fallbackList();
+    const reason = String(message).replace(/\.$/, '');
+    const text = `The map could not be drawn: ${reason}.${list ? ' The same parts as a list:' : ''}`;
+    const alert = h('p', { class: 'sm-error', role: 'alert', text });
+    this.fallback.replaceChildren(...[alert, list].filter(Boolean));
     this.fallback.hidden = false;
+  }
+
+  /**
+   * The list the page shows without JavaScript (written by validate_map.py --emit-fallback), for
+   * when the map cannot be drawn. With scripting on, the parser keeps a <noscript>'s markup as
+   * text. A page that Material's instant navigation swapped in was parsed with scripting off, so
+   * there the markup is already elements. Returns null when the page has no list.
+   */
+  fallbackList() {
+    const noscript = this.el.querySelector(':scope > noscript');
+    if (!noscript) return null;
+    const markup = noscript.childElementCount ? noscript.innerHTML : noscript.textContent;
+    const template = document.createElement('template');
+    template.innerHTML = markup;
+    const content = template.content;
+    for (const unsafe of content.querySelectorAll('script, style, link, iframe, object, embed')) {
+      unsafe.remove();
+    }
+    // Its opening sentence speaks to a reader with no JavaScript; the message above replaces it.
+    if (content.firstElementChild?.tagName === 'P') content.firstElementChild.remove();
+    if (!content.querySelector('li')) return null;
+    return h('div', { class: 'sm-fallback-list' }, content);
   }
 
   // --- The page around the canvas ---
@@ -648,6 +686,16 @@ class MapView {
       return card;
     });
     const fromKind = (edge) => model.nodes.get(edge.from).kind;
+    // A traced edge with no pill shows its kind in a small tag on its line. Each tag gets its place
+    // now, clear of cards, pills and every other tag, so any set of traced edges reads cleanly. An
+    // edge with no room on its line gets no tag; its tooltip and the panel still name its kind.
+    const pilled = new Set(geometry.labels.map((box) => box.i));
+    const family = getComputedStyle(this.el).fontFamily;
+    const sizes = geometry.edges
+      .filter(({ i }) => model.edges[i].kind && !pilled.has(i))
+      .map(({ i }) => ({ i, w: tagWidth(model.edges[i].kind, family), h: TAG_BOX.h }));
+    const placedTags = placeTags(geometry, sizes);
+    const tagBoxes = [...placedTags.boxes.values()];
     const pills = geometry.labels.map((box) => {
       const edge = model.edges[box.i];
       const text = edge.label ?? '';
@@ -665,19 +713,15 @@ class MapView {
       );
       place(pill, box);
       pill.style.lineHeight = `${Math.max(0, box.h - 2)}px`;
-      const room = pillRoom(box, geometry.labels, geometry.cards);
+      const room = pillRoom(box, geometry.labels, geometry.cards, tagBoxes);
       pill.style.setProperty('--sm-pill-w', `${box.w}px`);
       pill.style.setProperty('--sm-pill-l', `${num(room.left)}px`);
       pill.style.setProperty('--sm-pill-r', `${num(room.right)}px`);
       this.pillEls.set(box.i, pill);
       return pill;
     });
-    // A traced edge with no pill shows its kind in a small tag on its longest segment.
-    const tags = [];
-    for (const { i, points } of geometry.edges) {
+    const tags = [...placedTags.boxes].map(([i, box]) => {
       const edge = model.edges[i];
-      const at = edge.kind && !this.pillEls.has(i) ? middleOfLongest(points) : null;
-      if (!at) continue;
       const tag = h('span', {
         class: 'sm-tag',
         'data-i': i,
@@ -685,11 +729,10 @@ class MapView {
         'aria-hidden': 'true',
         text: edge.kind,
       });
-      tag.style.left = `${at[0]}px`;
-      tag.style.top = `${at[1]}px`;
+      place(tag, box);
       this.tagEls.set(i, tag);
-      tags.push(tag);
-    }
+      return tag;
+    });
     this.world.replaceChildren(...groups, this.wires(geometry), ...cards, ...pills, ...tags);
 
     const el = this.el;
@@ -699,6 +742,8 @@ class MapView {
     el.dataset.labels = withLabels ? 'on' : 'off';
     el.dataset.pills = String(pills.length);
     el.dataset.overlaps = String(audit(model, geometry));
+    el.dataset.tags = String(tags.length);
+    el.dataset.tagsHidden = String(placedTags.hidden); // edges with no room on their line for a tag
     el.dataset.canvas = `${Math.round(geometry.width)}x${Math.round(geometry.height)}`;
     this.refresh();
   }
@@ -716,9 +761,12 @@ class MapView {
         width: num(geometry.width),
         height: num(geometry.height),
         viewBox: `0 0 ${num(geometry.width)} ${num(geometry.height)}`,
+        role: 'img',
+        'aria-labelledby': `${this.uid}-wires-title`,
+        'aria-describedby': `${this.uid}-wires-desc`,
       },
-      svg('title', { text: `Map of ${name}` }),
-      svg('desc', { text: desc }),
+      svg('title', { id: `${this.uid}-wires-title`, text: `Map of ${name}` }),
+      svg('desc', { id: `${this.uid}-wires-desc`, text: desc }),
     );
     for (const { i, points } of geometry.edges) {
       const shapes = edgeShapes(points);
@@ -764,6 +812,11 @@ class MapView {
       ),
     );
     const card = h('div', { class: 'sm-card', 'data-id': node.id, 'data-kind': node.kind }, main);
+    if (node.kind === 'agent') {
+      // The moving border starts at a different point of its turn on each agent card.
+      const delay = -Math.random() * AGENT_SPIN;
+      card.style.setProperty('--sm-spin-delay', `${delay.toFixed(2)}s`);
+    }
     if (chips.length) {
       const items = chips.map((chip) => h('li', {}, this.chip(chip)));
       card.append(h('ul', { class: 'sm-chips' }, ...items));
@@ -814,8 +867,11 @@ class MapView {
       },
       { capture: true, signal },
     );
+    // While the reader has not moved the view, a resize (a phone turned round) frames it again.
     this.resize = new ResizeObserver(() => {
-      if (this.geometry && !this.moved) this.fit();
+      if (!this.geometry || this.moved) return;
+      if (this.framing === 'first') this.frameFirst();
+      else this.fit();
     });
     this.resize.observe(stage);
     this.wireInteraction();
@@ -856,16 +912,47 @@ class MapView {
     return Math.min(ZOOM_MIN, this.fitScale());
   }
 
+  /** Show the whole map: Fit, F, a Labels toggle, and the first view on a wide stage. */
   fit() {
-    if (!this.geometry || !this.stage.clientWidth || !this.stage.clientHeight) return;
-    const k = this.fitScale();
+    if (!this.geometry) return;
+    this.framing = 'all';
+    this.frame({ x: 0, y: 0, w: this.geometry.width, h: this.geometry.height });
+  }
+
+  /**
+   * The first view. On a narrow stage it frames the group the mount's data-mobile-focus names, so
+   * a phone opens on cards it can read; it shows the whole map when that names no group.
+   */
+  frameFirst() {
+    if (!this.geometry) return;
+    const name = this.el.dataset.mobileFocus;
+    const group = this.narrow() && name && this.geometry.groups.find((g) => g.name === name);
+    if (!group) {
+      this.frame({ x: 0, y: 0, w: this.geometry.width, h: this.geometry.height });
+      return;
+    }
+    this.frame(group);
+  }
+
+  /** Centre a box (world coordinates) in the stage, as large as fits, never above 1. */
+  frame(box) {
+    const width = this.stage.clientWidth;
+    const height = this.stage.clientHeight;
+    if (!width || !height) return;
+    const fits = Math.min((width - 2 * FIT_PADDING) / box.w, (height - 2 * FIT_PADDING) / box.h);
+    const k = clamp(Math.min(1, fits), this.minZoom(), ZOOM_MAX);
     this.view = {
       k,
-      x: (this.stage.clientWidth - this.geometry.width * k) / 2,
-      y: (this.stage.clientHeight - this.geometry.height * k) / 2,
+      x: (width - box.w * k) / 2 - box.x * k,
+      y: (height - box.h * k) / 2 - box.y * k,
     };
     this.moved = false;
     this.apply();
+  }
+
+  /** A narrow stage: the panel is a bottom sheet. The container query in map.css agrees. */
+  narrow() {
+    return this.stage.clientWidth < WIDE;
   }
 
   zoomAt(at, scale) {
@@ -1378,31 +1465,40 @@ class MapView {
 
   // --- Moving the view to a part ---
 
-  /** The part of the stage the map shows through: left of the panel when it is open and wide. */
+  /**
+   * The part of the stage the map shows through. With the panel open that is the part beside it
+   * on a wide stage, and the part above it when it is a bottom sheet. A panel that would leave
+   * too little room is ignored.
+   */
   visibleArea() {
-    const width = this.stage.clientWidth;
-    const height = this.stage.clientHeight;
-    let right = width;
-    if (!this.panel.hidden && width >= WIDE) {
-      const left = this.panel.offsetLeft - PANEL_GAP;
-      if (left > 240) right = left;
-    }
-    return { left: 0, top: 0, right, bottom: height };
+    const area = { left: 0, top: 0, right: this.stage.clientWidth, bottom: this.stage.clientHeight };
+    const panel = this.panelBox();
+    if (panel?.sheet && panel.top > SHEET_ROOM) area.bottom = panel.top;
+    else if (panel && !panel.sheet && panel.left > SIDE_ROOM) area.right = panel.left;
+    return area;
   }
 
-  /** The open panel's box on the stage, gap included: null when it is closed or the stage narrow. */
+  /**
+   * The open panel's box on the stage, gap included, or null when it is closed. `sheet` is true
+   * on a narrow stage, where the panel spans the bottom of the stage instead of its right side.
+   */
   panelBox() {
-    if (this.panel.hidden || this.stage.clientWidth < WIDE) return null;
-    const { offsetLeft, offsetTop, offsetHeight } = this.panel;
+    if (this.panel.hidden) return null;
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = this.panel;
     return {
+      sheet: this.narrow(),
       left: offsetLeft - PANEL_GAP,
       top: offsetTop - PANEL_GAP,
+      right: offsetLeft + offsetWidth + PANEL_GAP,
       bottom: offsetTop + offsetHeight + PANEL_GAP,
     };
   }
 
-  /** Centre these boxes (world coordinates) in the visible area, at the current zoom. */
-  centreOn(boxes) {
+  /**
+   * Centre these boxes (world coordinates) in the visible area, at the current zoom. With `shrink`
+   * the zoom also drops, as far as the lowest zoom allows, until they fit inside that area.
+   */
+  centreOn(boxes, { shrink = false } = {}) {
     boxes = boxes.filter(Boolean);
     if (!boxes.length || !this.geometry) return;
     const x0 = Math.min(...boxes.map((b) => b.x));
@@ -1410,7 +1506,15 @@ class MapView {
     const x1 = Math.max(...boxes.map((b) => b.x + b.w));
     const y1 = Math.max(...boxes.map((b) => b.y + b.h));
     const area = this.visibleArea();
-    const { k } = this.view;
+    let { k } = this.view;
+    if (shrink) {
+      const room = 2 * REVEAL_MARGIN;
+      const fits = Math.min(
+        (area.right - area.left - room) / (x1 - x0),
+        (area.bottom - area.top - room) / (y1 - y0),
+      );
+      k = clamp(Math.min(k, fits), this.minZoom(), ZOOM_MAX);
+    }
     this.view = {
       k,
       x: (area.left + area.right) / 2 - ((x0 + x1) / 2) * k,
@@ -1422,7 +1526,9 @@ class MapView {
 
   /**
    * Pan as little as it takes to bring these boxes wholly into view: inside the stage, and out from
-   * under the panel. Nothing moves when they already are. Boxes with no room for that are centred.
+   * under the panel. Nothing moves when they already are. A box under the side panel moves left;
+   * a box under the bottom sheet moves up. Boxes with no room for that are centred, and under the
+   * sheet the zoom drops until they fit above it.
    */
   reveal(boxes) {
     boxes = boxes.filter(Boolean);
@@ -1433,18 +1539,21 @@ class MapView {
     const right = x + Math.max(...boxes.map((b) => b.x + b.w)) * k;
     const bottom = y + Math.max(...boxes.map((b) => b.y + b.h)) * k;
     const margin = REVEAL_MARGIN;
+    const panel = this.panelBox();
+    const sheet = panel?.sheet ? panel : null;
+    // The sheet covers the bottom of the stage, so the boxes must fit above it.
     const width = this.stage.clientWidth;
-    const height = this.stage.clientHeight;
+    const height = sheet ? this.visibleArea().bottom : this.stage.clientHeight;
     if (right - left > width - 2 * margin || bottom - top > height - 2 * margin) {
-      this.centreOn(boxes);
+      this.centreOn(boxes, { shrink: Boolean(sheet) });
       return;
     }
     let dx = left < margin ? margin - left : Math.min(0, width - margin - right);
     const dy = top < margin ? margin - top : Math.min(0, height - margin - bottom);
-    // The panel sits at the stage's right edge, so a box under it moves out to its left.
-    const panel = this.panelBox();
-    if (panel && right + dx > panel.left && bottom + dy > panel.top && top + dy < panel.bottom) {
-      dx = panel.left - right;
+    // The side panel sits at the stage's right edge, so a box under it moves out to its left.
+    const side = panel && !panel.sheet ? panel : null;
+    if (side && right + dx > side.left && bottom + dy > side.top && top + dy < side.bottom) {
+      dx = side.left - right;
       if (left + dx < margin) {
         this.centreOn(boxes);
         return;

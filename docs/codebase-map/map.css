@@ -3,9 +3,10 @@
    colour, so Material's palette toggle re-themes the map by CSS alone. Sizes that the layout
    depends on (card width and height, pill boxes) are set inline from the layout result. */
 
-/* The map page uses the full width, and hides its Markdown title once the viewer shows its own. */
+/* The map page uses the full width, and hides its Markdown title once the viewer shows its own
+   (not when the map cannot be drawn: the error view has no header of its own). */
 .md-main__inner:has(.soop-map) { max-width: none; }
-.md-content__inner:has(.soop-map[data-state]) > h1 {
+.md-content__inner:has(.soop-map[data-state]:not([data-state="error"])) > h1 {
   position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden;
   white-space: nowrap; clip-path: inset(50%);
 }
@@ -127,6 +128,7 @@
 .soop-map [hidden] { display: none !important; }
 
 .soop-map .sm-app {
+  container: sm-app / inline-size; /* the header and toolbar fold up on a narrow map */
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -288,6 +290,7 @@
 /* --- Stage and world --- */
 
 .soop-map .sm-stage {
+  container: sm-stage / inline-size; /* the panel turns into a bottom sheet on a narrow stage */
   position: relative;
   height: min(78vh, 900px);
   min-height: 420px;
@@ -544,12 +547,13 @@
 }
 .soop-map .sm-pill.is-lit .sm-pill-kind { display: inline; color: var(--sm-accent); font-weight: 600; }
 
-/* A traced edge with no pill shows its kind in a tag on its longest segment. */
+/* A traced edge with no pill shows its kind in a tag on its line. map.js places every tag clear
+   of cards, pills and other tags, and sets its box inline: it measures the text in this font
+   (TAG_FONT and TAG_BOX there), so keep the size, weight, padding and border in step with it. */
 .soop-map .sm-tag {
   position: absolute;
   z-index: 2;
   display: none;
-  height: 16px;
   padding: 0 6px;
   border: 1px solid var(--sm-accent);
   border-radius: 999px;
@@ -558,8 +562,8 @@
   font-size: 10px;
   font-weight: 600;
   line-height: 14px;
+  text-align: center;
   white-space: nowrap;
-  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 .soop-map .sm-tag.is-lit { display: block; }
@@ -701,4 +705,118 @@
   border: 1px solid var(--sm-line);
   border-radius: 12px;
   background: var(--sm-surface);
+}
+.soop-map .sm-error { font-weight: 600; }
+
+/* The page's no-JavaScript list, shown under the error. The reset above took its list styles. */
+.soop-map.soop-map .sm-app .sm-fallback-list h2 {
+  margin: 1.25em 0 0.5em;
+  font-size: 16px;
+  font-weight: 700;
+}
+.soop-map.soop-map .sm-app .sm-fallback-list ul {
+  padding-left: 1.25em;
+  list-style: disc;
+}
+.soop-map.soop-map .sm-app .sm-fallback-list li { margin: 0.35em 0; line-height: 1.5; }
+.soop-map.soop-map .sm-app .sm-fallback-list a {
+  color: var(--md-typeset-a-color, var(--sm-model));
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* --- Agent cards: a slow moving border ---
+   A conic gradient in the agent accent turns once every 8 s round a 1 px ring over the card's
+   border; map.js gives each card a random start (--sm-spin-delay). The angle must be a registered
+   property to animate. --sm-spin-on is registered too, with 1 as its initial value, so a browser
+   without @property finds it unset, takes the 0 below, and shows the plain border. */
+@property --sm-spin-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --sm-spin-on {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+.soop-map .sm-card[data-kind="agent"]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--sm-spin-angle),
+    transparent 0turn,
+    var(--sm-agent) 0.12turn,
+    transparent 0.3turn,
+    transparent 1turn
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: var(--sm-spin-on, 0);
+  pointer-events: none;
+  animation: sm-spin 8s linear infinite;
+  animation-delay: var(--sm-spin-delay, 0s);
+}
+.soop-map .sm-card[data-kind="agent"].is-selected::before { display: none; }
+@keyframes sm-spin {
+  to { --sm-spin-angle: 1turn; }
+}
+
+/* --- Focus ---
+   Every control shows where the keyboard is. The ring is in --sm-ink, so it holds in both themes. */
+.soop-map.soop-map .sm-app :is(button, a, input):focus-visible {
+  outline: 2px solid var(--sm-ink);
+  outline-offset: 2px;
+}
+.soop-map.soop-map .sm-app .sm-chip:focus-visible { outline-offset: 1px; border-radius: 4px; }
+.soop-map.soop-map .sm-app .sm-card-main:focus-visible { outline-offset: 3px; }
+
+/* --- A narrow map (below 768 px, as WIDE in map.js) --- */
+
+@container sm-app (width < 768px) {
+  .soop-map.soop-map .sm-app dl.sm-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .soop-map .sm-head > .sm-title { flex: 1 1 100%; }
+  .soop-map .sm-top { flex-direction: column; align-items: stretch; gap: 4px; }
+  .soop-map .sm-top-name { width: auto; }
+  .soop-map.soop-map .sm-app li.sm-hchip { max-width: 100%; min-width: 0; }
+  .soop-map .sm-hchip .sm-chip-label { min-width: 0; }
+  .soop-map .sm-find { flex: 1 1 100%; }
+  .soop-map .sm-search { flex: 1 1 auto; width: auto; min-width: 0; }
+  .soop-map.soop-map .sm-app ul.sm-legend { margin-left: 0; }
+}
+
+/* The panel becomes a bottom sheet. The map shows through the stage above it, and map.js moves
+   a card the sheet would cover up into that part (reveal() and visibleArea()). */
+@container sm-stage (width < 768px) {
+  .soop-map .sm-panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    max-height: 60%;
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 24px var(--sm-shadow);
+  }
+}
+
+/* --- Reduced motion: no moving border, no moving dashes, no transitions --- */
+
+@media (prefers-reduced-motion: reduce) {
+  .soop-map *,
+  .soop-map *::before,
+  .soop-map *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
