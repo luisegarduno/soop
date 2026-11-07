@@ -1,4 +1,4 @@
-"""The one module that names providers: STT, LLM, TTS and turn handling for a call."""
+"""The one module that builds a call's stages: STT, LLM, TTS and turn handling."""
 
 from __future__ import annotations
 
