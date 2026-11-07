@@ -25,8 +25,8 @@ provider. Within that, each choice aims at turn-taking that sounds like a person
   turn is confirmed.
 - **LLM** - *Why Haiku 5.5?*: Haiku 5.5 is the fastest Claude model and holds a persona; it runs
   with thinking off, because thinking left replies empty or tripled the wait for the first word.
-- **TTS** - *Why Inworld TTS-2 Flash?*: It leads Coval's time-to-first-audio board (75 ms
-  median), allows commercial use on its free plan, and lets each scenario name its voice.
+- **TTS** - *Why Inworld TTS-2 Flash?*: It is third on Coval's time-to-first-audio board (56 ms
+  median, November 2026), allows commercial use on its free plan, and gives each scenario its voice.
 
 Adaptive interruption tells a real barge-in from an "mm-hmm", so the patient does not stop at
 every backchannel. Telnyx carries the call because LiveKit's own numbers cannot dial out, and it
@@ -110,10 +110,10 @@ flowchart LR
 | `review.py` | `soop review`: silences from `report.json`, the rubric prompt, Claude's candidates → `findings.md`, grouped across calls → `findings_overall.md` |
 | `latency.py` | `soop latency`: one row per call from its `report.json`, then every turn pooled: the table the iteration log quotes |
 
-Everything runs on LiveKit Agents 1.8.10, the current stable release, using only its
+Everything runs on LiveKit Agents 1.8.10, the stable release when soop was built, using only its
 non-deprecated APIs (`AgentServer` with `@server.rtc_session`, `TurnHandlingOptions`,
-`RoomOptions`, the thin `python -m livekit.agents` runner). The 2.0 beta was ruled out: it runs
-on LiveKit's staging environment only and has no release notes.
+`RoomOptions`, the thin `python -m livekit.agents` runner). The 2.0 beta was ruled out: it ran
+on LiveKit's staging environment only and had no release notes.
 
 ## Decisions
 
@@ -133,8 +133,8 @@ an open question, and nothing depends on it.
 
 **Considered.** Twilio Elastic SIP Trunking: the existing Twilio account is a trial, and a trial
 account cannot open Elastic SIP Trunking without upgrading (seen in the Twilio Console); its
-termination costs twice as much ($0.0100 per minute) and is 8 kHz only. Because the code is
-carrier-agnostic, Twilio remains a drop-in fallback: only the trunk id changes.
+termination costs twice as much ($0.0100 per minute) and is 8 kHz (Opus on request, November 2026).
+Because the code is carrier-agnostic, Twilio remains a drop-in fallback: only the trunk id changes.
 
 ### Where the worker runs: the developer's machine
 
@@ -167,13 +167,13 @@ minutes) instead of the free plan's $2.50 of Inference credit.
 end-of-turn detection: it emits `EndOfTurn` when the speaker has finished and an earlier
 `EagerEndOfTurn` when they probably have. That signal is what turn detection runs on (next
 section), so coherent turn-taking, the ticket's first priority, comes from the same model that
-transcribes. In Artificial Analysis's streaming benchmark Flux finalizes in 0.02 s at 7.36% word
-error rate. A scenario whose caller speaks another language (`language: es`) is transcribed
-with `flux-general-multi` instead, hinted at English and that language: the clinic answers in
-English until it switches, so both have to be heard. Before scenario 14 was placed, an Inworld
-Spanish voice reading an English line and two Spanish ones came back from the multilingual
-model word for word, each tagged with its language. *Considered:* AssemblyAI Universal-3.6
-Pro, more accurate (4.46% WER) but 0.47 s to a final transcript; it is one switch away
+transcribes. In Artificial Analysis's streaming benchmark Flux finalizes in 0.02 s at 7.39% word
+error rate (November 2026). A scenario whose caller speaks another language (`language: es`) is
+transcribed with `flux-general-multi` instead, hinted at English and that language: the clinic
+answers in English until it switches, so both have to be heard. Before scenario 14 was placed, an
+Inworld Spanish voice reading an English line and two Spanish ones came back from the multilingual
+model word for word, each tagged with its language. *Considered:* AssemblyAI Universal-3.6 Pro, more
+accurate (3.6% WER) but 0.14 s to a final transcript (November 2026); it is one switch away
 (`STT_PROVIDER=assemblyai`) if names, dates or drug names are misheard on real calls. Deepgram
 Nova-3 would need a separate turn detector.
 
@@ -197,13 +197,13 @@ measured through the plugin with the `end_call` tool attached, on call 14's own 
 its first token came no sooner than Haiku 5.5's (median 0.70 s against 0.72 s over ten requests
 each), so it buys nothing here.
 
-**Text-to-speech: Inworld TTS-2 Flash.** The fastest model on Coval's time-to-first-audio board
-(75 ms median, 111 ms p95), $15 per million characters with 70 minutes included, and a
-commercial license on the free plan. Each scenario names an Inworld voice, so callers do not
+**Text-to-speech: Inworld TTS-2 Flash.** Third on Coval's time-to-first-audio board over 30 days
+(56 ms median, 102 ms p95, November 2026), $15 per million characters with 70 minutes included,
+and a commercial license on the free plan. Each scenario names an Inworld voice, so callers do not
 all sound alike. *Considered:* Cartesia Sonic-3, kept as an audition switch
 (`TTS_PROVIDER=cartesia`); its free plan carries no commercial license, and Cartesia's models
-are slower to first audio on the same board (269 ms median for Sonic 3.5). ElevenLabs' free tier
-forbids commercial use; Deepgram Aura-2 takes 290 ms to first audio.
+are slower to first audio on the same board (278 ms median for Sonic 3.6). ElevenLabs' free tier
+forbids commercial use; Deepgram Aura-2 takes 275 ms to first audio.
 
 ### Turn detection: Flux decides when the clinic agent has finished
 
@@ -516,7 +516,7 @@ word. Its parts, and what keeps each one short:
 |---|---|---|
 | Deciding the turn is over | `end_of_turn_delay` | Flux's own end-of-turn signal plus a 0.2 s floor, instead of a fixed silence timeout |
 | First LLM token | `llm_node_ttft` | Haiku 5.5, the fastest Claude model; the system prompt cached across turns; generation started early on Flux's eager signal and kept if the transcript holds |
-| First audio | `tts_node_ttfb` | Inworld TTS-2 Flash (75 ms median on Coval's board); text streams into TTS sentence by sentence |
+| First audio | `tts_node_ttfb` | Inworld TTS-2 Flash (56 ms median on Coval's board, November 2026); text streams into TTS sentence by sentence |
 | Whole reply | `e2e_latency` | all of the above overlap; the reply is capped at 200 tokens and the persona speaks in one or two sentences |
 
 Every stage streams into the next, so the patient starts speaking while the LLM is still writing.
