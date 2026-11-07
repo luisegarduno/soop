@@ -5,24 +5,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 soop is a patient simulator. It places real outbound phone calls (Python 3.12, uv, LiveKit Agents
 1.8, Telnyx SIP) to a clinic's AI phone agent, plays a scripted patient, and saves a recording, a
 transcript and a latency report of each call so the clinic agent's bugs can be cited by timestamp.
-Setup and usage are in `README.md`; the reasoning behind each choice and the dated iteration log
-are in `golden-docs/architecture.md`.
+Setup and usage are in `README.md`, the one-time Telnyx trunk setup is in
+`golden-docs/telnyx-setup.md`, and the reasoning behind each choice and the dated iteration log are
+in `golden-docs/architecture.md`.
 
 ## Project map
 
 - `src/soop/cli.py`: the `soop` subcommands, and starting and stopping the worker subprocess.
 - `src/soop/dialer.py`: dispatches calls, assigns call ids, builds the SIP request, waits for a call to end, and runs the campaign loop.
 - `src/soop/worker.py`: the LiveKit worker. Each job starts the session, dials, and saves the call when it ends.
-- `src/soop/pipeline.py`: the only module that names providers (STT, LLM, TTS, turn handling).
+- `src/soop/pipeline.py`: the only module that builds a call's stages (STT, LLM, TTS, turn handling).
 - `src/soop/patient.py`: `PatientAgent`, made of the shared `PREAMBLE` plus the scenario persona. It also holds the call mechanics (idle nudge, barge-in, pause before a reply).
 - `src/soop/scenarios.py`: parses and strictly validates `scenarios/NN-<id>.yaml` into a `Scenario`.
 - `src/soop/artifacts.py`: writes and reads back `call.ogg`, `transcript.txt` and `report.json`.
 - `src/soop/review.py`: `soop review`. Claude drafts each call's `findings.md` and the grouped `findings_overall.md`.
-- `src/soop/latency.py`: `soop latency`. A pure function over report dicts.
+- `src/soop/latency.py`: `soop latency`. Pure functions over report dicts.
 - `src/soop/config.py`: settings from `.env`, the dial allowlist, and the registered test identity.
 - `scenarios/`: the 16 caller scenarios. The `NN` prefix is campaign order; the rest of the file name is the scenario id.
 - `recordings/NN-<scenario>/`: committed evidence for each call. `recordings/early/` holds check calls 02–06.
 - `reports/bugs.md`: the bug report, verified by a person.
+- `golden-docs/`: `architecture.md` (why each choice was made, and the iteration log) and `telnyx-setup.md` (the one-time trunk setup).
 - `tests/`: pytest. `tests/fixtures/` holds sample report and transcript files.
 
 **Inverted roles:** in LiveKit's terms, the session's "user" is the clinic agent (the callee) and
@@ -77,7 +79,8 @@ The CLI side never joins the call. It only uses LiveKit's server API.
 4. When the session closes, the room is deleted. The `on_session_end` hook,
    `artifacts.save_call`, copies the recording out of the job's temporary directory and writes the
    call's files. `report.json` is written last, so its presence marks the directory complete.
-5. The CLI waits until the room is gone and `report.json` exists.
+5. The CLI waits until the room is gone and `report.json` exists. A written `report.json` also ends
+   the wait for the room, because a crashed job deletes no room.
 
 Other details:
 
@@ -105,8 +108,8 @@ Other details:
 </important>
 
 <important if="you are changing a tuned constant, timeout, or threshold anywhere in src/soop">
-Each tuned value carries a comment that cites the call number and the measurement behind it.
-Update that comment when you change the value.
+Each tuned value carries a comment that says why it has that value. When calls moved it, the comment
+cites the call numbers and the measurement. Update the comment when you change the value.
 </important>
 
 <important if="you are changing the patient's prompt or behaviour in patient.py">
@@ -115,8 +118,9 @@ Update that comment when you change the value.
   are filled from `config.REGISTERED_PATIENT`, but only for `identity: registered` scenarios.
 - `on_user_turn_completed` refuses to reply until the SIP participant's `sip.callStatus` is
   `active`, so the bot never answers the ringback.
-- `CallMechanics` handles the idle nudge, the barge-in and the pause before a reply. All three
-  respond to `user_state_changed`, which reports the clinic agent's speech and silence.
+- `CallMechanics` handles the idle nudge, the barge-in and the pause before a reply. The nudge and
+  the barge-in respond to `user_state_changed`, which reports the clinic agent's speech and silence;
+  the pause runs inside `on_user_turn_completed`.
 - With no room (text mode, which `tests/test_persona.py` uses), `room_io` raises `RuntimeError`
   and the mechanics stay off.
 </important>
