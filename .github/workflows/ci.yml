@@ -13,11 +13,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       # No API keys are configured here: the persona test skips itself and no call is ever placed.
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      # The codebase map's viewer. Node finds no tests in a bare directory, so the glob is quoted
+      # for Node to expand.
+      - run: node --test 'tests/js/*.test.mjs'
+      - run: node scripts/layout_map.mjs --check
       - run: uv run --locked --group docs mkdocs build --strict
         env:
           NO_MKDOCS_2_WARNING: "1"
