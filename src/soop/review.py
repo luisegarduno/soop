@@ -46,7 +46,7 @@ SILENCE_S = 4.0  # a longer gap with neither side speaking is listed for the rev
 REVIEW_MAX_TOKENS = 16_000
 REVIEW_CONNECTION = APIConnectOptions(timeout=120.0)
 # Grouping every call's candidates thinks over all of them and answers for all of them: on the
-# first campaign's 83 candidates the thinking alone took most of REVIEW_MAX_TOKENS.
+# 83 candidates from calls 01-18 the thinking alone took most of REVIEW_MAX_TOKENS.
 GROUPING_MAX_TOKENS = 48_000
 GROUPING_CONNECTION = APIConnectOptions(timeout=300.0)
 REVIEW_CONCURRENCY = 4
