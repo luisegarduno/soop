@@ -156,9 +156,11 @@ uv run ruff check . && uv run ruff format --check .
 ANTHROPIC_API_KEY= uv run pytest            # offline: the persona tests skip themselves
 uv run pytest tests/test_persona.py -s      # seven Claude replies and one judge call (under a cent)
 uv run --group docs mkdocs serve            # the docs site and the codebase map
+node --test 'tests/js/*.test.mjs'           # the codebase map's viewer (Node 24)
 ```
 
-CI runs ruff and pytest with no keys configured, and builds the docs. It never places a call.
+CI runs ruff and pytest with no keys configured, runs the codebase map's Node tests and checks
+its precomputed layout, and builds the docs. It never places a call.
 
 The module map is in [`CLAUDE.md`](CLAUDE.md) and
 [`golden-docs/architecture.md`](golden-docs/architecture.md#the-system).
