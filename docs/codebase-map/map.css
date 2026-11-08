@@ -227,6 +227,14 @@
   white-space: nowrap;
 }
 .soop-map .sm-search-count:empty { display: none; }
+/* Why a Labels toggle left the map as it was (map.js toggleLabels()). */
+.soop-map .sm-notice {
+  color: var(--sm-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.soop-map .sm-notice:empty { display: none; }
 .soop-map .sm-controls { display: flex; align-items: center; gap: 4px; }
 .soop-map.soop-map .sm-app .sm-button {
   min-width: 32px;

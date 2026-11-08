@@ -3,10 +3,13 @@
 // of edges, all under a single pan-and-zoom transform. No framework and no build step.
 //
 // After every render it writes what it drew onto the mount element as data- attributes
-// (data-state, data-cards, data-overlaps, ...), so a check can read them instead of judging pixels.
+// (data-state, data-cards, data-labels-shown, data-overlaps, ...), so a check can read them instead
+// of judging pixels. The attributes the page sets are only read: data-src, data-layout, data-repo,
+// data-labels (whether Labels starts on, for a reader with no stored choice) and data-mobile-focus.
 
-import { KINDS, MapError, prepare, trace } from './graph.js';
+import { lights, MapError, prepare, readingOrder, trace } from './graph.js';
 import { audit, layout, placeTags, release } from './layout.js';
+import { codeUrl } from './links.js';
 
 const HERE = new URL('.', import.meta.url);
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -32,6 +35,8 @@ const DRAG_THRESHOLD = 4; // px a press must move before it pans, so a click sta
 const CORNER = 8; // the largest corner radius on an edge
 const ARROW = { length: 8, half: 3.5 };
 
+// The node kinds, in legend order, and the name each goes by. GLYPHS has the same keys, and
+// NODE_KINDS in scripts/validate_map.py lists the kinds the data may use.
 const KIND_NAMES = {
   entry: 'Entry point',
   cron: 'Scheduled job',
@@ -141,26 +146,33 @@ const num = (value) => String(Math.round(value * 10) / 10);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 'es'}`;
 
-/**
- * The code link for a sourceRef: `repo` (a `/blob/<branch>/` address) plus the path. `path:N`
- * becomes `path#LN`, and a directory (a path ending in `/`) uses `/tree/` instead of `/blob/`.
- * Returns null when there is no repo, no sourceRef, or the result is not an http(s) address.
- */
-function codeUrl(repo, ref) {
-  if (!repo || !ref) return null;
-  const line = /^(.*?):(\d+)$/.exec(ref);
-  const path = line ? line[1] : ref;
-  let base = repo.endsWith('/') ? repo : `${repo}/`;
-  if (path.endsWith('/')) base = base.replace('/blob/', '/tree/');
-  try {
-    const url = new URL(path.split('/').map(encodeURIComponent).join('/'), base);
-    if (!['http:', 'https:'].includes(url.protocol)) return null;
-    if (line) url.hash = `L${line[2]}`;
-    return url.href;
-  } catch {
-    return null;
-  }
+/** The smallest box round these boxes (at least one), as its edges { x0, y0, x1, y1 }. */
+function bounds(boxes) {
+  return {
+    x0: Math.min(...boxes.map((b) => b.x)),
+    y0: Math.min(...boxes.map((b) => b.y)),
+    x1: Math.max(...boxes.map((b) => b.x + b.w)),
+    y1: Math.max(...boxes.map((b) => b.y + b.h)),
+  };
 }
+
+/** localStorage, where the browser allows it. Where not, a read gives null and a write is lost. */
+const store = {
+  get(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  /** A null value removes the key. */
+  set(key, value) {
+    try {
+      if (value == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {}
+  },
+};
 
 let measure; // a 2D canvas context, kept for measuring tag text
 
@@ -192,13 +204,6 @@ function pillRoom(box, labels, cards, tags = []) {
   for (const other of cards) limit(other, 1);
   for (const other of tags) limit(other, 1);
   return room;
-}
-
-/** Reading order: column by column from the left, top to bottom within a column. */
-function readingOrder(a, b) {
-  const ax = a.x + a.w / 2;
-  const bx = b.x + b.w / 2;
-  return Math.abs(ax - bx) > a.w / 4 ? ax - bx : a.y - b.y;
 }
 
 let instances = 0; // for ids that must be unique on the page
@@ -264,7 +269,8 @@ class MapView {
     this.signal = this.abort.signal;
     this.destroyed = false;
     this.geometries = {}; // 'labels' | 'compact' -> promise of geometry
-    this.geometry = null;
+    this.geometry = null; // what is drawn, or null before the first draw
+    this.shown = null; // whether what is drawn has labels; this.labels is the mode asked for
     this.view = { x: 0, y: 0, k: 1 };
     this.moved = false; // the reader has panned or zoomed since the last fit
     this.framing = 'first'; // 'first' until the reader asks for the whole map ('all')
@@ -281,6 +287,7 @@ class MapView {
     this.hoverEdge = null; // the index of the edge under the pointer
     this.matches = null; // Set of card ids matching the search, or null when the box is empty
     this.matchId = null; // the match Enter last centred
+    this.topLights = new Map(); // header chip element -> what hovering it lights, or null
 
     el.querySelector(':scope > .sm-app')?.remove();
     this.fallback = h('div', { class: 'sm-fallback', hidden: true });
@@ -317,8 +324,11 @@ class MapView {
     this.model = prepare(doc);
     this.labels = this.initialLabels();
     this.build();
-    await this.show();
-    if (this.destroyed) return;
+    await this.show(); // a Labels toggle before it finishes takes over the first draw
+  }
+
+  /** Once the map is first drawn, by whichever show() drew it. */
+  afterFirstDraw() {
     this.applyHash();
     window.addEventListener('hashchange', () => this.applyHash(), { signal: this.signal });
     this.layOutTheOtherMode();
@@ -361,18 +371,23 @@ class MapView {
     }
   }
 
+  /** The reader's stored choice, else the page's default from data-labels. */
   initialLabels() {
-    try {
-      const stored = localStorage.getItem(LABELS_KEY);
-      if (stored === 'on' || stored === 'off') return stored === 'on';
-    } catch {} // no storage: fall through to the page's default
+    const stored = store.get(LABELS_KEY);
+    if (stored === 'on' || stored === 'off') return stored === 'on';
     return ['on', 'true'].includes(this.el.dataset.labels);
   }
 
-  /** The geometry for one mode. Each mode is laid out at most once per mount. */
+  /**
+   * The geometry for one mode. layout() also gets the file of precomputed geometry that the
+   * mount's data-layout names, if any. Each mode is laid out at most once per mount, unless it
+   * fails, when the next call tries again.
+   */
   geometryFor(withLabels) {
     const key = withLabels ? 'labels' : 'compact';
-    this.geometries[key] ??= layout(this.model, this.text, withLabels).catch((error) => {
+    const file = this.el.dataset.layout;
+    const layoutUrl = file ? new URL(file, document.baseURI) : null;
+    this.geometries[key] ??= layout(this.model, this.text, withLabels, layoutUrl).catch((error) => {
       delete this.geometries[key];
       throw error;
     });
@@ -397,13 +412,27 @@ class MapView {
     }
   }
 
+  /**
+   * Lay out and draw the mode this.labels asks for. Only the latest show() draws or fails: one
+   * that a newer show() replaced, or that finishes after destroy(), resolves to false and does
+   * nothing. The latest resolves to true once it has drawn, and rejects when its layout fails,
+   * leaving whatever was drawn before as it was.
+   */
   async show() {
     const token = ++this.token;
     const withLabels = this.labels;
+    const latest = () => !this.destroyed && token === this.token;
     this.labelsButton.setAttribute('aria-pressed', String(withLabels));
     this.stage.setAttribute('aria-busy', 'true');
-    const geometry = await this.geometryFor(withLabels);
-    if (this.destroyed || token !== this.token) return;
+    let geometry;
+    try {
+      geometry = await this.geometryFor(withLabels);
+    } catch (error) {
+      if (!latest()) return false; // the newer show() reports for itself
+      this.stage.removeAttribute('aria-busy');
+      throw error;
+    }
+    if (!latest()) return false;
     // Rendering replaces every card, so a focused card or chip is found again by its id.
     const focused = document.activeElement;
     const card = this.world.contains(focused) ? focused.closest('.sm-card')?.dataset.id : null;
@@ -415,9 +444,15 @@ class MapView {
     if (first) this.frameFirst();
     else this.fit(); // the Labels toggle: the other layout, seen whole
     if (card) this.focusTarget(card, chip)?.focus({ preventScroll: true });
+    this.notice.textContent = ''; // a failed toggle's message, now out of date
+    this.fallback.hidden = true;
+    this.fallback.replaceChildren();
     this.el.dataset.state = 'ready';
+    if (first) this.afterFirstDraw();
+    return true;
   }
 
+  /** The error screen, for a map that could not be drawn at all: the reason and the list. */
   fail(error) {
     if (this.destroyed) return;
     console.error('soop-map:', error);
@@ -524,19 +559,23 @@ class MapView {
           h(
             'ul',
             { class: 'sm-top-chips' },
-            ...doc[key].map((entry) => {
+            ...doc[key].map((entry, index) => {
               const kind = nodes.get(entry.id)?.kind ?? fallbackKind;
-              return h(
+              const lit = this.chipSpotlight(entry, `top:${key}:${index}`);
+              const item = h(
                 'li',
                 {
                   class: 'sm-hchip',
                   'data-id': entry.id,
                   'data-kind': kind,
                   'data-domain': entry.domain,
+                  'data-lights': lit ? lit.cards.size : 0, // the cards hovering it lights
                 },
                 this.icon(entry.domain, kind, 'sm-chip-icon'),
                 h('span', { class: 'sm-chip-label', text: entry.label }),
               );
+              this.topLights.set(item, lit);
+              return item;
             }),
           ),
         ),
@@ -577,20 +616,24 @@ class MapView {
     this.zoomText = h('span', { class: 'sm-zoom', 'aria-live': 'off', text: '100%' });
     this.zoomIn = button('sm-zoom-in', '+', { 'aria-label': 'Zoom in' });
     this.fitButton = button('sm-fit', 'Fit');
+    // Says why a Labels toggle left the map as it was; empty, and so not shown, otherwise.
+    this.notice = h('p', { class: 'sm-notice', role: 'alert' });
 
     const cardKinds = new Set(cards.map((card) => card.kind));
     const chipKinds = new Set([...chips.values()].flat().map((chip) => nodes.get(chip.id).kind));
     const legend = h(
       'ul',
       { class: 'sm-legend', 'aria-label': 'Legend' },
-      ...KINDS.filter((kind) => cardKinds.has(kind)).map((kind) =>
-        h(
-          'li',
-          { class: 'sm-legend-kind', 'data-kind': kind },
-          this.icon(null, kind, 'sm-legend-tile'),
-          h('span', { text: KIND_NAMES[kind] ?? kind }),
+      ...Object.keys(KIND_NAMES)
+        .filter((kind) => cardKinds.has(kind))
+        .map((kind) =>
+          h(
+            'li',
+            { class: 'sm-legend-kind', 'data-kind': kind },
+            this.icon(null, kind, 'sm-legend-tile'),
+            h('span', { text: KIND_NAMES[kind] }),
+          ),
         ),
-      ),
       ...['model', 'tool']
         .filter((kind) => chipKinds.has(kind))
         .map((kind) =>
@@ -620,6 +663,7 @@ class MapView {
         this.zoomIn,
         this.fitButton,
       ),
+      this.notice,
       legend,
     );
   }
@@ -666,7 +710,7 @@ class MapView {
 
     this.boxes = new Map(geometry.cards.map((box) => [box.id, box]));
     // Cards go into the page in reading order, so Tab moves through them as the map reads.
-    this.order = geometry.cards.slice().sort(readingOrder).map((box) => box.id);
+    this.order = readingOrder(geometry.cards);
     this.groupEls = new Map();
     this.cardEls = new Map();
     this.edgeEls = new Map();
@@ -735,11 +779,12 @@ class MapView {
     });
     this.world.replaceChildren(...groups, this.wires(geometry), ...cards, ...pills, ...tags);
 
+    this.shown = withLabels;
     const el = this.el;
     el.dataset.cards = String(cards.length);
     el.dataset.groups = String(groups.length);
     el.dataset.edges = String(geometry.edges.length);
-    el.dataset.labels = withLabels ? 'on' : 'off';
+    el.dataset.labelsShown = withLabels ? 'on' : 'off'; // data-labels is the page's input
     el.dataset.pills = String(pills.length);
     el.dataset.overlaps = String(audit(model, geometry));
     el.dataset.tags = String(tags.length);
@@ -877,12 +922,30 @@ class MapView {
     this.wireInteraction();
   }
 
+  /**
+   * The Labels button and L: draw the other mode and remember the choice. When its layout fails
+   * after the map was drawn, the map stays as it is, the button and the stored choice go back, and
+   * the toolbar says why. With nothing drawn yet, the failure gets the error screen.
+   */
   toggleLabels() {
-    this.labels = !this.labels;
-    try {
-      localStorage.setItem(LABELS_KEY, this.labels ? 'on' : 'off');
-    } catch {}
-    this.show().catch((error) => this.fail(error));
+    const before = store.get(LABELS_KEY);
+    const wanted = !this.labels;
+    this.labels = wanted;
+    store.set(LABELS_KEY, wanted ? 'on' : 'off');
+    this.notice.textContent = ''; // cleared first, so a second failure is announced again
+    this.show().catch((error) => {
+      if (this.destroyed) return;
+      if (!this.geometry) {
+        this.fail(error);
+        return;
+      }
+      console.error('soop-map:', error);
+      this.labels = this.shown;
+      this.labelsButton.setAttribute('aria-pressed', String(this.shown));
+      store.set(LABELS_KEY, before);
+      const reason = String(error?.message || error).replace(/\.$/, '');
+      this.notice.textContent = `Labels could not be turned ${wanted ? 'on' : 'off'}: ${reason}.`;
+    });
   }
 
   zoomBy(factor) {
@@ -1107,7 +1170,7 @@ class MapView {
     if (tops) {
       on(tops, 'pointerover', (event) => {
         const item = event.target.closest('.sm-hchip');
-        this.setHover(item ? this.chipSpotlight(item.dataset.id, item.dataset.domain) : null);
+        this.setHover(item ? (this.topLights.get(item) ?? null) : null);
       });
       on(tops, 'pointerleave', () => this.setHover(null));
     }
@@ -1139,22 +1202,12 @@ class MapView {
   }
 
   /**
-   * A header chip: the card with its id; else the cards holding a chip with its id; else, when the
-   * id names no node, the cards and chips that share its domain. Null when nothing matches.
+   * A header entry: the cards and chips lights() finds for it (its `nodes`, else its id, else its
+   * domain), lit on their own. `key` tells it from every other entry. Null when it lights no card.
    */
-  chipSpotlight(id, domain) {
-    const { model } = this;
-    if (this.boxes?.has(id)) return this.spotlight(`card:${id}`, new Set([id]));
-    if (model.hosts.has(id)) {
-      return this.spotlight(`chip:${id}`, new Set(model.hosts.get(id)), new Set([id]));
-    }
-    if (model.nodes.has(id) || !domain) return null;
-    const cards = new Set(
-      model.cards.filter((card) => card.domain === domain).map((card) => card.id),
-    );
-    const chips = new Set([...model.hosts.keys()].filter((c) => model.nodes.get(c).domain === domain));
-    for (const chip of chips) for (const host of model.hosts.get(chip)) cards.add(host);
-    return this.spotlight(`domain:${domain}`, cards, chips.size ? chips : null);
+  chipSpotlight(entry, key) {
+    const lit = lights(this.model, entry);
+    return lit && this.spotlight(key, lit.cards, lit.chips);
   }
 
   setHover(emphasis) {
@@ -1501,10 +1554,7 @@ class MapView {
   centreOn(boxes, { shrink = false } = {}) {
     boxes = boxes.filter(Boolean);
     if (!boxes.length || !this.geometry) return;
-    const x0 = Math.min(...boxes.map((b) => b.x));
-    const y0 = Math.min(...boxes.map((b) => b.y));
-    const x1 = Math.max(...boxes.map((b) => b.x + b.w));
-    const y1 = Math.max(...boxes.map((b) => b.y + b.h));
+    const { x0, y0, x1, y1 } = bounds(boxes);
     const area = this.visibleArea();
     let { k } = this.view;
     if (shrink) {
@@ -1534,10 +1584,8 @@ class MapView {
     boxes = boxes.filter(Boolean);
     if (!boxes.length || !this.geometry) return;
     const { x, y, k } = this.view;
-    const left = x + Math.min(...boxes.map((b) => b.x)) * k;
-    const top = y + Math.min(...boxes.map((b) => b.y)) * k;
-    const right = x + Math.max(...boxes.map((b) => b.x + b.w)) * k;
-    const bottom = y + Math.max(...boxes.map((b) => b.y + b.h)) * k;
+    const { x0, y0, x1, y1 } = bounds(boxes);
+    const [left, top, right, bottom] = [x + x0 * k, y + y0 * k, x + x1 * k, y + y1 * k];
     const margin = REVEAL_MARGIN;
     const panel = this.panelBox();
     const sheet = panel?.sheet ? panel : null;

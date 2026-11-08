@@ -1,7 +1,6 @@
-// The map's data logic: check the document, fold models and tools into chips, work out a trace.
+// The map's data logic: check the document, fold models and tools into chips, work out a trace,
+// what a header entry lights, and the order a reader meets the drawn cards.
 // No DOM and no imports, so it runs anywhere.
-
-export const KINDS = ['entry', 'cron', 'agent', 'model', 'tool', 'service', 'store', 'external'];
 
 export class MapError extends Error {}
 
@@ -126,6 +125,55 @@ export function trace(model, id) {
   const within = (set, edge) => set.has(edge.from) && set.has(edge.to);
   const edges = model.edges.filter((edge) => within(up, edge) || within(down, edge));
   return { cards: new Set([...up, ...down]), edges: new Set(edges.map((edge) => edge.i)) };
+}
+
+/**
+ * What hovering a header entry ({ id, label, domain, nodes }) lights. With `nodes`, exactly those
+ * nodes: a card lights itself, and a folded model or tool lights its chip and every card holding
+ * it. Without it, the entry's id resolves the same way, and an id that names no node lights every
+ * card and chip that shares the entry's domain. Returns { cards: Set id, chips: Set id | null },
+ * or null when it lights no card.
+ */
+export function lights(model, entry) {
+  const cards = new Set();
+  const chips = new Set();
+  const light = (id) => {
+    if (model.hosts.has(id)) {
+      chips.add(id);
+      for (const host of model.hosts.get(id)) cards.add(host);
+    } else if (model.nodes.has(id)) {
+      cards.add(id); // every node that is not folded is a card
+    }
+  };
+  if (Array.isArray(entry?.nodes)) {
+    for (const id of entry.nodes) light(id);
+  } else if (model.nodes.has(entry?.id)) {
+    light(entry.id);
+  } else if (entry?.domain) {
+    for (const node of model.nodes.values()) if (node.domain === entry.domain) light(node.id);
+  }
+  return cards.size ? { cards, chips: chips.size ? chips : null } : null;
+}
+
+/**
+ * The order a reader meets the drawn cards ({ id, x, y, w, h }), which is their Tab order: column
+ * by column from the left, top to bottom within a column. Taken left to right by centre, a card
+ * starts a new column when its centre is more than a quarter of the narrower card's width from the
+ * one before it. Every card gets one column, so the order is a total one: (column, y, x).
+ * Returns the ids in that order.
+ */
+export function readingOrder(boxes) {
+  const items = boxes
+    .map((box) => ({ box, cx: box.x + box.w / 2, column: 0 }))
+    .sort((a, b) => a.cx - b.cx);
+  items.forEach((item, k) => {
+    const prev = items[k - 1];
+    if (!prev) return;
+    const step = item.cx - prev.cx > Math.min(item.box.w, prev.box.w) / 4 ? 1 : 0;
+    item.column = prev.column + step;
+  });
+  items.sort((a, b) => a.column - b.column || a.box.y - b.box.y || a.cx - b.cx);
+  return items.map((item) => item.box.id);
 }
 
 /** A short stable hash of the JSON text, for cache keys (FNV-1a, 32 bit). */
