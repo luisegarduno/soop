@@ -25,6 +25,8 @@ in `golden-docs/architecture.md`.
 - `recordings/NN-<scenario>/`: committed evidence for each call. `recordings/early/` holds check calls 02–06.
 - `reports/bugs.md`: the bug report, verified by a person.
 - `golden-docs/`: `architecture.md` (why each choice was made, and the iteration log) and `telnyx-setup.md` (the one-time trunk setup).
+- `docs/`: the MkDocs site, configured in `mkdocs.yml`. `docs/architecture.md` includes `golden-docs/architecture.md`, and `docs/codebase-map/` is the interactive map: the curated `soop-map.json`, its viewer (`map.js`, `layout.js`, `graph.js`, `map.css`), the vendors' logos and a vendored ELK.
+- `scripts/validate_map.py`: checks `soop-map.json` against its contract and writes the lists generated from it.
 - `tests/`: pytest. `tests/fixtures/` holds sample report and transcript files.
 
 **Inverted roles:** in LiveKit's terms, the session's "user" is the clinic agent (the callee) and
@@ -49,6 +51,9 @@ directory.
 | `uv run soop worker` + `uv run soop dial <scenario-id>` | The two-terminal loop: the worker in the foreground, and a call placed through it |
 | `uv run soop review --all \| <calls> \| --overall` | Drafts findings with the **Claude API** (a few cents) |
 | `uv run soop latency [calls]` | Offline. Prints one latency row per call from its `report.json`. |
+| `uv run python scripts/validate_map.py` | Checks the codebase map. `--emit-fallback` rewrites the no-JavaScript list in `docs/codebase-map/index.md`; `--emit-icons` rewrites `icons/manifest.json` after a logo is added or removed |
+| `uv run --group docs mkdocs serve` | Serves the docs site and the codebase map at <http://127.0.0.1:8000/soop/> |
+| `uv run --locked --group docs mkdocs build --strict` | Builds the docs site as CI does |
 </important>
 
 <important if="you are about to run soop call, campaign, dial, worker, or review">
@@ -147,6 +152,22 @@ cites the call numbers and the measurement. Update the comment when you change t
 <important if="you are about to modify, move, regenerate, or delete anything under recordings/">
 The recordings are committed evidence that `reports/bugs.md` and the iteration log cite by call
 number and timestamp. Don't renumber, regenerate or delete them.
+</important>
+
+<important if="you are changing code in src/soop or tests/test_persona.py, editing golden-docs/architecture.md, or editing anything under docs/codebase-map/">
+
+- `docs/codebase-map/soop-map.json` is written by hand. Each part's `sourceRef` pins its code,
+  usually as `path:line`, and its `detail` says what that code does.
+- Adding or removing lines above a pinned line moves the code out from under the pin.
+  `tests/test_codebase_map.py` only notices a pin that lands past the end of its file, on a blank
+  line or on a comment. On any other line the map's "View code" link quietly points at the wrong
+  code.
+- After such a change, update each moved `sourceRef` and any `detail` the change makes untrue,
+  then run `uv run python scripts/validate_map.py --emit-fallback`. That rewrites the
+  no-JavaScript list in `docs/codebase-map/index.md`, and a test fails until the list matches the
+  map.
+- The Silero VAD part pins `golden-docs/architecture.md:213`. Keep that paragraph on line 213, or
+  move the pin with it.
 </important>
 
 <important if="you are writing or modifying tests">
