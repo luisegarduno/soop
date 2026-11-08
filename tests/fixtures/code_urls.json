@@ -1,0 +1,70 @@
+{
+  "_comment": "codeUrl() in docs/codebase-map/ and code_url() in scripts/validate_map.py must both turn each ref into its url. tests/js and tests/test_codebase_map.py read this file.",
+  "cases": [
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "src/soop/cli.py:253",
+      "url": "https://github.com/luisegarduno/soop/blob/main/src/soop/cli.py#L253"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "src/soop/cli.py",
+      "url": "https://github.com/luisegarduno/soop/blob/main/src/soop/cli.py"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "scenarios/",
+      "url": "https://github.com/luisegarduno/soop/tree/main/scenarios/"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "golden-docs/architecture.md:213",
+      "url": "https://github.com/luisegarduno/soop/blob/main/golden-docs/architecture.md?plain=1#L213"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "reports/bugs.md",
+      "url": "https://github.com/luisegarduno/soop/blob/main/reports/bugs.md"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "README.MD:3",
+      "url": "https://github.com/luisegarduno/soop/blob/main/README.MD?plain=1#L3"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "docs/guide.markdown:12",
+      "url": "https://github.com/luisegarduno/soop/blob/main/docs/guide.markdown?plain=1#L12"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "docs/notes (draft).md:4",
+      "url": "https://github.com/luisegarduno/soop/blob/main/docs/notes%20(draft).md?plain=1#L4"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "docs/a b/it's!*~.py:7",
+      "url": "https://github.com/luisegarduno/soop/blob/main/docs/a%20b/it's!*~.py#L7"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "docs/ü#?%.py",
+      "url": "https://github.com/luisegarduno/soop/blob/main/docs/%C3%BC%23%3F%25.py"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "src/soop/cli.py:1234567890",
+      "url": "https://github.com/luisegarduno/soop/blob/main/src/soop/cli.py%3A1234567890"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main/",
+      "ref": "src/soop/cli.py:0",
+      "url": "https://github.com/luisegarduno/soop/blob/main/src/soop/cli.py#L0"
+    },
+    {
+      "repo": "https://github.com/luisegarduno/soop/blob/main",
+      "ref": "src/soop/dialer.py:142",
+      "url": "https://github.com/luisegarduno/soop/blob/main/src/soop/dialer.py#L142"
+    }
+  ]
+}
