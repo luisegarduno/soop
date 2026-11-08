@@ -7,7 +7,7 @@ hide:
 
 # Codebase map
 
-<div class="soop-map" data-src="soop-map.json" data-repo="https://github.com/luisegarduno/soop/blob/main/" data-mobile-focus="Live call">
+<div class="soop-map" data-src="soop-map.json" data-layout="soop-map.layout.json" data-repo="https://github.com/luisegarduno/soop/blob/main/" data-mobile-focus="Live call">
 <link rel="stylesheet" href="map.css">
 <noscript>
 <!-- map-fallback:start -->

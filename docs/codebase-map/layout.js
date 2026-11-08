@@ -1,6 +1,7 @@
 // Layout: turns the folded model into two rounds of ELK graphs and ELK's answer into absolute
-// geometry. Everything down to placeTags() has no DOM. The browser-only part at the bottom loads ELK
-// in a Web Worker and caches each mode's geometry for the tab.
+// geometry. Everything down to startElk() has no DOM, so scripts/layout_map.mjs runs it in Node to
+// write soop-map.layout.json, both modes laid out ahead of time. The browser-only part at the
+// bottom reads that file, and runs ELK in a Web Worker only when the file does not match the map.
 
 import { hash } from './graph.js';
 
@@ -56,15 +57,30 @@ const ROOT = {
 // is the last kind to be turned round; reads and writes are the first.
 const DIRECTION_PRIORITY = { triggers: '10', calls: '2' };
 
+// The version soop-map.layout.json must carry to be used. It ends in a fingerprint of every size
+// and ELK option above, so a file laid out with other settings is never drawn. Raise FORMAT when
+// compute() changes the geometry in some other way, or changes its shape.
+const FORMAT = 2;
+const SETTINGS = JSON.stringify([SIZES, GROUP, ROOT, DIRECTION_PRIORITY]);
+export const CACHE_VERSION = `${FORMAT}-${hash(SETTINGS)}`;
+
 /**
  * Lay the model out. `elk` is an ELK instance; `withLabels` reserves a box for every edge label.
  * Returns { width, height, cards: [{ id, x, y, w, h }], groups: [{ name, x, y, w, h }],
  *           edges: [{ i, points: [[x, y], ...] }], labels: [{ i, x, y, w, h }] }, all absolute.
  */
 export async function compute(elk, model, withLabels) {
+  // ELK sees only ids made here: n0, n1... for the cards and g0, g1... for the groups. It takes two
+  // shapes with one id without a word and then routes edges to the wrong one, so a card's own id,
+  // which could be anything, never reaches it.
+  const ids = {
+    card: new Map(model.cards.map((card, k) => [card.id, `n${k}`])),
+    group: new Map([...model.groups.keys()].map((name, k) => [name, `g${k}`])),
+  };
+  const elkId = (id) => ids.card.get(id);
   const groupOf = (id) => model.nodes.get(id).group ?? null;
   const box = (id) => ({
-    id,
+    id: elkId(id),
     width: SIZES.cardW,
     height: cardHeight((model.chips.get(id) ?? []).length),
   });
@@ -79,17 +95,23 @@ export async function compute(elk, model, withLabels) {
 
   // Pass 1.
   const inner = new Map();
-  for (const [name, ids] of model.groups) {
+  for (const [name, members] of model.groups) {
     const own = model.edges.filter((e) => groupOf(e.from) === name && groupOf(e.to) === name);
-    const edges = own.map((e) => ({ id: `e${e.i}`, sources: [e.from], targets: [e.to], ...label(e) }));
+    const edges = own.map((e) => ({
+      id: `e${e.i}`,
+      sources: [elkId(e.from)],
+      targets: [elkId(e.to)],
+      ...label(e),
+    }));
     // A chain edge between neighbours with no edge of their own keeps the group one stack.
-    ids.slice(0, -1).forEach((a, k) => {
-      const b = ids[k + 1];
+    members.slice(0, -1).forEach((a, k) => {
+      const b = members[k + 1];
       const joined = own.some((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
-      if (!joined) edges.push({ id: `chain:${a}`, sources: [a], targets: [b] });
+      const chain = { id: `chain:${elkId(a)}`, sources: [elkId(a)], targets: [elkId(b)] };
+      if (!joined) edges.push(chain);
     });
-    const graph = { id: `g:${name}`, layoutOptions: GROUP, children: ids.map(box), edges };
-    inner.set(name, await elk.layout(graph));
+    const graph = { id: ids.group.get(name), layoutOptions: GROUP, children: members.map(box) };
+    inner.set(name, await elk.layout({ ...graph, edges }));
   }
 
   // Pass 2. A group is a box of the size pass 1 gave it, with a port level with each child that
@@ -102,17 +124,18 @@ export async function compute(elk, model, withLabels) {
     } else if (!boxes.has(card.group)) {
       const { width, height } = inner.get(card.group);
       const layoutOptions = { 'elk.portConstraints': 'FIXED_POS' };
-      boxes.set(card.group, { id: `g:${card.group}`, width, height, layoutOptions, ports: [] });
+      const id = ids.group.get(card.group);
+      boxes.set(card.group, { id, width, height, layoutOptions, ports: [] });
       children.push(boxes.get(card.group));
     }
   }
   const end = (id, side) => {
     const name = groupOf(id);
-    if (!name) return id;
+    if (!name) return elkId(id);
     const group = inner.get(name);
-    const child = group.children.find((c) => c.id === id);
+    const child = group.children.find((c) => c.id === elkId(id));
     const ports = boxes.get(name).ports;
-    const port = `p:${id}:${side}`;
+    const port = `p:${elkId(id)}:${side}`;
     if (!ports.some((p) => p.id === port)) {
       ports.push({
         id: port,
@@ -137,14 +160,21 @@ export async function compute(elk, model, withLabels) {
     layoutOptions: { 'elk.layered.priority.direction': DIRECTION_PRIORITY[e.kind] ?? '0' },
   }));
   const root = await elk.layout({ id: 'root', layoutOptions: ROOT, children, edges });
-  return flatten(model, inner, root);
+  return flatten(model, ids, inner, root);
 }
 
-function flatten(model, inner, root) {
+/** ELK's nested answer as absolute geometry. `ids` maps each card id and group name to ELK's id. */
+function flatten(model, ids, inner, root) {
+  const cardOf = new Map([...ids.card].map(([id, elkId]) => [elkId, id]));
+  const groupOf = new Map([...ids.group].map(([name, elkId]) => [elkId, name]));
   const at = new Map(); // card id -> absolute box
   const groups = [];
   const edges = [];
   const labels = [];
+  const place = (node, dx, dy) => {
+    const id = cardOf.get(node.id);
+    at.set(id, { id, x: node.x + dx, y: node.y + dy, w: node.width, h: node.height });
+  };
   const route = (edge, dx, dy) => {
     const section = edge.sections?.[0];
     if (!section) return []; // ELK did not route it; audit() counts that
@@ -160,16 +190,14 @@ function flatten(model, inner, root) {
   };
 
   for (const node of root.children) {
-    if (!node.id.startsWith('g:')) {
-      at.set(node.id, { id: node.id, x: node.x, y: node.y, w: node.width, h: node.height });
+    const name = groupOf.get(node.id);
+    if (name === undefined) {
+      place(node, 0, 0);
       continue;
     }
-    const name = node.id.slice(2);
     const group = inner.get(name);
     groups.push({ name, x: node.x, y: node.y, w: node.width, h: node.height });
-    for (const c of group.children) {
-      at.set(c.id, { id: c.id, x: node.x + c.x, y: node.y + c.y, w: c.width, h: c.height });
-    }
+    for (const c of group.children) place(c, node.x, node.y);
     for (const edge of group.edges) {
       if (!edge.id.startsWith('chain:')) keep(edge, node.x, node.y, route(edge, node.x, node.y));
     }
@@ -190,10 +218,23 @@ function flatten(model, inner, root) {
   return { width: root.width, height: root.height, cards, groups, edges, labels };
 }
 
+/** Whether a geometry was laid out for this model: the same cards in the same order, every edge. */
+function fits(model, geometry) {
+  return (
+    geometry?.cards?.length === model.cards.length &&
+    geometry.cards.every((box, k) => box?.id === model.cards[k].id) &&
+    geometry.edges?.length === model.edges.length &&
+    Array.isArray(geometry.groups) &&
+    Array.isArray(geometry.labels)
+  );
+}
+
+const overlaps = (a, b, gap = 0) =>
+  a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
 /** How many things overlap that should not, plus edges ELK left unrouted. 0 is the only good answer. */
 export function audit(model, geometry) {
-  const hit = (a, b) =>
-    a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
+  const hit = (a, b) => overlaps(a, b, -1); // boxes that share up to 1 px only touch
   const { cards, labels, edges } = geometry;
   let count = edges.filter((edge) => edge.points.length < 2).length;
   cards.forEach((a, k) => {
@@ -227,9 +268,6 @@ const TAG_STEP = 6; // px between the places a tag tries
 const TAG_ASIDE = 48; // px a tag may shift sideways from a run when no place centred on it is free
 const TAG_ASIDE_SLIDE = 24; // px a tag that has shifted sideways may still slide along the run
 const TAG_ON_LINE = 1; // px inside a shifted tag's box that its own line must still run
-
-const overlaps = (a, b, gap = 0) =>
-  a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
 /** Whether a route runs through a box, at least `inset` px inside it. Its runs are orthogonal. */
 function runsThrough(points, box, inset) {
@@ -331,46 +369,152 @@ export function placeTags(geometry, sizes) {
   return { boxes, hidden };
 }
 
+// A layout with no answer after this long gives the worker up for stuck. It is a last resort, as
+// a worker that fails to load reports an error at once; generous, as the first layout also waits
+// for the 1.6 MB worker to download.
+const ELK_TIMEOUT = 60_000; // ms
+
+/**
+ * Start ELK on the worker `makeWorker(url)` creates, guarded. elk-api.js never listens for its
+ * worker's errors, so a worker that fails to load would leave every layout pending for ever. Here
+ * the worker's `error` event, a layout with no answer in `timeout` ms, or terminateWorker() rejects
+ * every layout in flight and every one after it, with an Error that reads on its own.
+ *
+ * Returns what compute() and release() use of ELK, { layout(graph), terminateWorker() }, plus
+ * `failed`, a promise that rejects with the first failure.
+ */
+export function startElk(ELK, workerUrl, makeWorker, timeout = ELK_TIMEOUT) {
+  let elk;
+  let stopped = false;
+  let reject;
+  const failed = new Promise((_, no) => (reject = no));
+  failed.catch(() => {}); // a failure with no layout waiting on it is not an unhandled rejection
+  const timers = new Set();
+  const stop = (error) => {
+    if (stopped) return;
+    stopped = true;
+    for (const timer of timers) clearTimeout(timer);
+    reject(error);
+    try {
+      elk?.terminateWorker();
+    } catch {} // the stand-in worker Node uses has no terminate()
+  };
+
+  elk = new ELK({
+    workerUrl,
+    workerFactory: (url) => {
+      const worker = makeWorker(url);
+      // A worker script that 404s, is blocked or does not parse fires `error` and never answers.
+      worker.addEventListener?.('error', (event) => {
+        const why = event?.message ? `failed (${event.message})` : 'could not be loaded';
+        stop(new Error(`the layout engine ${why}`));
+      });
+      return worker;
+    },
+  });
+
+  return {
+    failed,
+    layout(graph) {
+      if (stopped) return failed;
+      const timer = setTimeout(() => {
+        stop(new Error(`the layout engine gave no answer in ${timeout / 1000} s`));
+      }, timeout);
+      timers.add(timer);
+      const done = () => {
+        clearTimeout(timer);
+        timers.delete(timer);
+      };
+      const answer = elk.layout(graph).then(
+        (result) => {
+          done();
+          return result;
+        },
+        (error) => {
+          done();
+          const why = error?.message ?? String(error);
+          throw new Error(`the layout engine failed (${why})`, { cause: error });
+        },
+      );
+      return Promise.race([answer, failed]);
+    },
+    terminateWorker() {
+      stop(new Error('the layout engine was stopped'));
+    },
+  };
+}
+
 // --- Browser only ---
 
 const HERE = new URL('.', import.meta.url);
-const CACHE_VERSION = 1; // raise it whenever SIZES or an ELK option changes
-let pending; // a promise for the ELK instance while its worker is alive
+const files = new Map(); // URL of a precomputed layout -> a promise of its contents, or of null
+let pending; // a promise for the guarded ELK while its worker is alive
 
-function loadElk() {
-  pending ??= new Promise((resolve, reject) => {
-    const script = document.createElement('script'); // elk-api.js is UMD: it sets window.ELK
+/** The precomputed layout at `url`, fetched once. A file that cannot be fetched or read is null. */
+function precomputed(url) {
+  const key = String(url);
+  if (!files.has(key)) {
+    const file = fetch(key).then((response) => (response.ok ? response.json() : null));
+    files.set(key, file.catch(() => null));
+  }
+  return files.get(key);
+}
+
+/** window.ELK, loading elk-api.js unless an earlier attempt did. It is UMD: it sets window.ELK. */
+function elkApi() {
+  if (window.ELK) return Promise.resolve(window.ELK);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
     script.src = new URL('vendor/elk-api.js', HERE).href;
     script.onload = () => {
       script.remove();
-      const workerUrl = new URL('vendor/elk-worker.min.js', HERE).href;
-      resolve(new window.ELK({ workerUrl }));
+      if (window.ELK) resolve(window.ELK);
+      else reject(new Error('the layout engine could not be loaded'));
     };
     script.onerror = () => {
       script.remove();
-      pending = undefined;
       reject(new Error('the layout engine could not be loaded'));
     };
     document.head.append(script);
   });
-  return pending;
 }
 
-/** The geometry for one mode, from this tab's cache when the JSON has not changed. */
-export async function layout(model, text, withLabels) {
-  const key = `soop-map:layout:${CACHE_VERSION}:${hash(text)}:${withLabels ? 'labels' : 'compact'}`;
-  try {
-    const cached = JSON.parse(sessionStorage.getItem(key));
-    if (cached?.cards?.length === model.cards.length) return cached;
-  } catch {} // no storage, or a damaged entry: lay out again
-  const geometry = await compute(await loadElk(), model, withLabels);
-  try {
-    sessionStorage.setItem(key, JSON.stringify(geometry));
-  } catch {}
-  return geometry;
+function loadElk() {
+  if (pending) return pending;
+  const attempt = elkApi().then((ELK) => {
+    const workerUrl = new URL('vendor/elk-worker.min.js', HERE).href;
+    try {
+      return startElk(ELK, workerUrl, (url) => new Worker(url));
+    } catch (error) {
+      throw new Error(`the layout engine could not be started (${error?.message ?? error})`);
+    }
+  });
+  pending = attempt;
+  // After a failure, at the start or later in the worker's life, the next layout starts afresh.
+  const forget = () => {
+    if (pending === attempt) pending = undefined;
+  };
+  attempt.then((elk) => elk.failed).catch(forget);
+  return attempt;
 }
 
-/** Stop the worker once both layouts are cached. */
+/**
+ * The geometry for one mode. It comes from the precomputed file at `layoutUrl` when that file was
+ * laid out from this very text of soop-map.json, with these settings; otherwise, or when there is
+ * no such file, ELK lays the map out in this tab. Rejects, with an Error that reads on its own,
+ * only when ELK fails.
+ */
+export async function layout(model, text, withLabels, layoutUrl = null) {
+  if (layoutUrl) {
+    const file = await precomputed(layoutUrl);
+    const geometry = file?.[withLabels ? 'labels' : 'compact'];
+    const current = file?.version === CACHE_VERSION && file.source === hash(text);
+    if (current && fits(model, geometry)) return geometry;
+  }
+  return compute(await loadElk(), model, withLabels);
+}
+
+/** Stop ELK's worker, if one was started. A layout still waiting on it rejects. */
 export function release() {
   pending?.then((elk) => elk.terminateWorker()).catch(() => {});
   pending = undefined;
