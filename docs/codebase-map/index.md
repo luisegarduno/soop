@@ -39,7 +39,7 @@ hide:
 <li>AssemblyAI U-3.6 Pro (STT_PROVIDER switch)</li>
 <li>Inworld TTS-2 Flash (one voice per scenario): Speaks the patient's replies; also lists the account's voices for soop check.</li>
 <li>Cartesia Sonic-3 (TTS_PROVIDER switch)</li>
-<li><a href="https://github.com/luisegarduno/soop/blob/main/golden-docs/architecture.md#L213">Silero VAD</a> (speaking state · away timer)</li>
+<li><a href="https://github.com/luisegarduno/soop/blob/main/golden-docs/architecture.md?plain=1#L213">Silero VAD</a> (speaking state · away timer)</li>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/pipeline.py#L111">Adaptive interruption</a> (barge-in vs backchannel): LiveKit's hosted model tells a real interruption from an "mm-hmm"; the patient resumes after 1.5 s if nothing follows.</li>
 </ul>
 <h2>Tools</h2>
