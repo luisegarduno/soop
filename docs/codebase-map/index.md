@@ -33,7 +33,7 @@ hide:
 <h2>Models</h2>
 <ul>
 <li>Claude Haiku 5.5 (default LLM_MODEL): The patient (thinking off, 200 tokens, cached system prompt) and the reviewer (thinking on, 16k / 48k tokens).</li>
-<li>Claude Sonnet 5.5 (LLM_MODEL switch): Firmer persona steering; thinking is turned off with between_tools instead of disabled.</li>
+<li>Claude Sonnet 5.5 (LLM_MODEL switch): Firmer persona steering; thinking is turned off with between_tools instead of disabled. The same switch moves soop review onto it.</li>
 <li>GPT-4.1 mini (via LiveKit Inference)</li>
 <li>Deepgram Flux (flux-general-en / -multi): Transcribes the clinic and decides when its turn ends (EOT 0.8); the eager signal at 0.5 starts the LLM early.</li>
 <li>AssemblyAI U-3.6 Pro (STT_PROVIDER switch)</li>
@@ -50,11 +50,11 @@ hide:
 <h2>Services</h2>
 <ul>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/dialer.py#L235">Campaign loop</a> (stops after 2 failures in a row): Places one call per scenario with chronological call ids, 5 s apart; a dead worker ends it at once.</li>
-<li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/cli.py#L297">Call orchestrator</a> (spawn · dispatch · wait · hang up): Spawns the worker, polls its health port, dispatches the call and hangs up on every way out, Ctrl+C included.</li>
+<li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/cli.py#L297">Call orchestrator</a> (spawn · dispatch · wait · hang up): Dispatches the call, waits until the room is gone and report.json exists, and hangs up on every way out, Ctrl+C included. call and campaign first run the preflight and spawn the worker.</li>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/dialer.py#L142">Dialer</a> (dispatch · SIP request · waits): Builds the explicit agent dispatch and the CreateSIPParticipant request: ring ≤30 s, call ≤ the scenario's max_minutes.</li>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/config.py#L41">Dial allowlist</a> (TEST_LINE is a code constant): The only dialable number lives in code and is checked against a one-entry allowlist at import and per request.</li>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/worker.py#L39">LiveKit worker</a> (agent "soop-patient" · local): One job per dispatch: connects, starts the recorded session before dialing, dials the test line, closes when the callee leaves.</li>
-<li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/pipeline.py#L45">Voice session</a> (STT → LLM → TTS · turn handling): The only module that names a call's providers: Flux turn detection, adaptive interruptions, preemptive generation, 20 s away timer.</li>
+<li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/pipeline.py#L45">Voice session</a> (STT → LLM → TTS · turn handling): The only module that builds a call's stages: Flux turn detection, adaptive interruptions, preemptive generation, 20 s away timer.</li>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/patient.py#L194">Call mechanics</a> (idle nudge · barge-in · reply pause): What the patient does unprompted: "are you still there?", a scripted cut-in over the clinic, and deliberate silences.</li>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/scenarios.py#L82">Scenario loader</a> (YAML → Scenario · voice check): Parses scenarios/NN-&lt;id&gt;.yaml, names the file and key in every error, and reports voices the TTS account lacks.</li>
 <li><a href="https://github.com/luisegarduno/soop/blob/main/src/soop/artifacts.py#L47">Artifact writer</a> (on_session_end): Copies the two-channel recording out of the job's temp dir and writes the timed transcript and report.json last.</li>
